@@ -1,7 +1,8 @@
 import { getPayload } from 'payload'
+import { headers } from 'next/headers'
 import React from 'react'
 import config from '@/payload.config'
-import { CERT_STATUS_LABEL, certStatus, checkCertVerifyToken, COURSE_TITLE, fmtSkDate, isDemoNumber, VALID_MONTHS } from '@/certificates'
+import { CERT_STATUS_LABEL, certStatus, checkCertVerifyToken, COURSE_TITLE, fmtSkDate, isDemoNumber, logVerification, VALID_MONTHS } from '@/certificates'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Overenie osvedčenia · Školenie o kyberbezpečnosti', robots: 'noindex' }
@@ -21,6 +22,8 @@ export default async function VerifyPage({
   const { t, n, o, d } = await searchParams
   const number = decodeURIComponent(raw)
 
+  const payload = await getPayload({ config: await config })
+  const h = await headers()
   let c: AnyDoc | undefined
   const demo = isDemoNumber(number) && checkCertVerifyToken(number, t)
   if (demo) {
@@ -30,7 +33,6 @@ export default async function VerifyPage({
     until.setMonth(until.getMonth() + VALID_MONTHS)
     c = { number, name: String(n || 'Ukážkový zamestnanec'), departmentName: String(o || ''), issuedAt: issued.toISOString(), validUntil: until.toISOString() }
   } else if (checkCertVerifyToken(number, t)) {
-    const payload = await getPayload({ config: await config })
     const res = await payload.find({
       collection: 'certificates',
       where: { number: { equals: number } },
@@ -43,6 +45,16 @@ export default async function VerifyPage({
 
   const status = c ? certStatus(c) : null
   const ok = status === 'valid' || status === 'expiring'
+
+  // záznam overenia (pre prehľad adminov v /osvedcenia)
+  const viewer = await payload.auth({ headers: h }).then((r) => r.user).catch(() => null)
+  await logVerification(payload, {
+    number,
+    certificateId: !demo && c ? c.id : undefined,
+    result: demo ? 'demo' : status || 'invalid',
+    headers: h,
+    userId: viewer?.id,
+  })
 
   return (
     <>

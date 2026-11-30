@@ -74,6 +74,7 @@ export interface Config {
     completions: Completion;
     'test-results': TestResult;
     certificates: Certificate;
+    'certificate-verifications': CertificateVerification;
     departments: Department;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -89,6 +90,7 @@ export interface Config {
     completions: CompletionsSelect<false> | CompletionsSelect<true>;
     'test-results': TestResultsSelect<false> | TestResultsSelect<true>;
     certificates: CertificatesSelect<false> | CertificatesSelect<true>;
+    'certificate-verifications': CertificateVerificationsSelect<false> | CertificateVerificationsSelect<true>;
     departments: DepartmentsSelect<false> | DepartmentsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -362,6 +364,21 @@ export interface Certificate {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "certificate-verifications".
+ */
+export interface CertificateVerification {
+  id: number;
+  number?: string | null;
+  certificate?: (number | null) | Certificate;
+  result: 'valid' | 'expiring' | 'expired' | 'revoked' | 'invalid' | 'demo';
+  user?: (number | null) | User;
+  ip?: string | null;
+  userAgent?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Vytvárajú sa automaticky podľa OU v AD. Upravte len zobrazovaný názov.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -425,6 +442,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'certificates';
         value: number | Certificate;
+      } | null)
+    | ({
+        relationTo: 'certificate-verifications';
+        value: number | CertificateVerification;
       } | null)
     | ({
         relationTo: 'departments';
@@ -640,6 +661,20 @@ export interface CertificatesSelect<T extends boolean = true> {
   issuedDay?: T;
   revoked?: T;
   revokedReason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "certificate-verifications_select".
+ */
+export interface CertificateVerificationsSelect<T extends boolean = true> {
+  number?: T;
+  certificate?: T;
+  result?: T;
+  user?: T;
+  ip?: T;
+  userAgent?: T;
   updatedAt?: T;
   createdAt?: T;
 }

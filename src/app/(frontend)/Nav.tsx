@@ -27,6 +27,12 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="m9 14 2 2 4-4" />
     </>
   ),
+  cert: (
+    <>
+      <circle cx="12" cy="8" r="6" />
+      <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+    </>
+  ),
   demo: (
     <>
       <path d="M2 3h20" />
@@ -137,6 +143,14 @@ export default function Nav() {
               <a className="govuk-header__link nav-link" href="/sprava">
                 <Icon name="report" />
                 Prehľad
+              </a>
+            </li>
+          )}
+          {user?.role === 'admin' && (
+            <li className={item(path.startsWith('/osvedcenia'))}>
+              <a className="govuk-header__link nav-link" href="/osvedcenia">
+                <Icon name="cert" />
+                Osvedčenia
               </a>
             </li>
           )}

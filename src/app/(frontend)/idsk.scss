@@ -582,3 +582,26 @@ body { color: #0b0c0c; }
 .test-locked .quiz-progress { margin: 4px 0 18px; }
 .test-locked__sub { font-size: 18px; font-weight: 700; margin: 0 0 6px; }
 .test-locked__list { margin: 0; padding-left: 22px; font-size: 17px; line-height: 1.8; }
+
+
+/* ===== Osvedčenia (admin) ===== */
+.cert-tabs { display: flex; gap: 4px; border-bottom: 2px solid #e5e7eb; margin: 24px 0 18px; }
+.cert-tabs__item {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin-bottom: -2px; font-size: 17px; font-weight: 700;
+  color: #4b5563 !important; text-decoration: none !important; border-bottom: 3px solid transparent;
+}
+.cert-tabs__item:hover { color: #1d4290 !important; }
+.cert-tabs__item--active { color: #1d4290 !important; border-bottom-color: #1d4290; }
+.cert-tabs__count { font-size: 13px; background: #eef3fb; color: #1d4290; border-radius: 999px; padding: 1px 8px; }
+.cert-search { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.cert-search input {
+  flex: 1 1 320px; max-width: 480px; height: 44px; box-sizing: border-box; padding: 0 14px; font: inherit; font-size: 16px;
+  border: 2px solid #0b0c0c; border-radius: 6px;
+}
+.cert-search input:focus { outline: 3px solid #ffdf0f; outline-offset: 0; }
+.cert-search__reset { font-size: 15px; }
+.cert-toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.cert-num { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+.cert-actions { white-space: nowrap; }
+.cert-actions a { margin-right: 12px; font-weight: 700; }
+.cert-pager { display: flex; gap: 18px; align-items: center; justify-content: center; margin: 18px 0; font-size: 16px; }

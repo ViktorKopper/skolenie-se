@@ -8,6 +8,7 @@ export const Certificates: CollectionConfig = {
   labels: { singular: 'Osvedčenie', plural: 'Osvedčenia' },
   admin: {
     useAsTitle: 'number',
+    group: 'Osvedčenia',
     defaultColumns: ['number', 'name', 'departmentName', 'percent', 'issuedAt', 'validUntil', 'revoked'],
     description: 'Vydávajú sa automaticky po úspešnom záverečnom teste, platnosť 12 mesiacov. PDF: /osvedcenie/<číslo>.',
   },

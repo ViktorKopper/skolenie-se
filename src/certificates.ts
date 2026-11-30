@@ -201,3 +201,36 @@ export function demoVerifyUrl(base: string, d: { number: string; name: string; d
   const q = new URLSearchParams({ t: certVerifyToken(d.number), n: d.name, o: d.department, d: d.issuedAt.slice(0, 10) })
   return `${base}/overenie/${encodeURIComponent(d.number)}?${q.toString()}`
 }
+
+// ───────── záznam overení (QR) – chyba zápisu nesmie zhodiť overovaciu stránku
+export type VerifyResult = CertStatus | 'invalid' | 'demo'
+
+export async function logVerification(
+  payload: Payload,
+  e: { number: string; certificateId?: string | number; result: VerifyResult; headers: Headers; userId?: string | number },
+) {
+  try {
+    const ip = (e.headers.get('x-forwarded-for') || '').split(',')[0].trim() || e.headers.get('x-real-ip') || ''
+    await payload.create({
+      collection: 'certificate-verifications',
+      data: {
+        number: e.number.slice(0, 80),
+        certificate: e.certificateId as number | undefined,
+        result: e.result,
+        ip: ip.slice(0, 64),
+        userAgent: (e.headers.get('user-agent') || '').slice(0, 300),
+        user: e.userId as number | undefined,
+      },
+      overrideAccess: true,
+      depth: 0,
+    })
+  } catch (err) {
+    console.error(`[overenie] záznam zlyhal: ${(err as Error)?.message || err}`)
+  }
+}
+
+export const VERIFY_RESULT_LABEL: Record<VerifyResult, string> = {
+  ...CERT_STATUS_LABEL,
+  invalid: 'Neplatný odkaz',
+  demo: 'Ukážka (demo)',
+}
