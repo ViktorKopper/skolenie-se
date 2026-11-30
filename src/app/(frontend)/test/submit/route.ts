@@ -4,6 +4,7 @@ import config from '@/payload.config'
 import { loadBank, type BankQ } from '@/quiz-bank'
 import { certPdfPath, issueCertificate, VALID_MONTHS } from '@/certificates'
 import { isAdminUser } from '@/access'
+import { TEST_LOCKED_MSG, topicProgress } from '@/user-progress'
 import {
   POINTS,
   TEST_PASS_PCT,
@@ -35,6 +36,10 @@ export async function POST(req: Request) {
     body = await req.json()
   } catch {
     return bad('Neplatná požiadavka.')
+  }
+
+  if (!(body.demo === true && isAdminUser(u)) && !(await topicProgress(payload, u)).complete) {
+    return bad(TEST_LOCKED_MSG, 403)
   }
 
   const bank = await loadBank(payload)

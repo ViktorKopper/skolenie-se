@@ -38,3 +38,17 @@ export async function userDoneSlugs(payload: Payload, u: U): Promise<string[]> {
   }
   return [...out]
 }
+
+// Postup v témach – záverečný test sa odomkne až po úspešných mini-kvízoch vo všetkých publikovaných témach
+export async function topicProgress(payload: Payload, u: U) {
+  const [topics, done] = await Promise.all([
+    payload.find({ collection: 'topics', where: { published: { equals: true } }, sort: 'order', pagination: false, depth: 0 }),
+    userDoneSlugs(payload, u),
+  ])
+  const doneSet = new Set(done)
+  const remaining = topics.docs.filter((t) => !doneSet.has(t.slug)).map((t) => ({ slug: t.slug, title: t.title }))
+  const total = topics.docs.length
+  return { total, done: total - remaining.length, remaining, complete: total > 0 && remaining.length === 0 }
+}
+
+export const TEST_LOCKED_MSG = 'Záverečný test sa odomkne po úspešnom absolvovaní mini-kvízov vo všetkých témach.'

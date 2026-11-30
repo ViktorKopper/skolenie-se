@@ -48,7 +48,7 @@ export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) 
     setError('')
     setPhase('loading')
     try {
-      const res = await fetch('/test/start', { cache: 'no-store' })
+      const res = await fetch(demo ? '/test/start?demo=1' : '/test/start', { cache: 'no-store' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.ok) throw new Error(data.error || 'Test sa nepodarilo načítať.')
       setQs((data.questions as TestQ[]).map((q) => ({ ...q, options: shuffle(q.options) })))

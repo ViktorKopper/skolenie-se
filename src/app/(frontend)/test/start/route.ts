@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import config from '@/payload.config'
 import { loadBank, type BankQ } from '@/quiz-bank'
 import { shuffle, testPairs } from '@/quiz-shared'
+import { isAdminUser } from '@/access'
+import { TEST_LOCKED_MSG, topicProgress } from '@/user-progress'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +14,11 @@ export async function GET(req: Request) {
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: req.headers })
   if (!user) return NextResponse.json({ ok: false, error: 'Najprv sa prihláste.' }, { status: 401 })
+  // ukážkový test (/demo/test) môže admin spustiť aj bez prejdených tém
+  const demo = new URL(req.url).searchParams.get('demo') === '1' && isAdminUser(user)
+  if (!demo && !(await topicProgress(payload, user as { id: string | number; email?: string | null })).complete) {
+    return NextResponse.json({ ok: false, error: TEST_LOCKED_MSG }, { status: 403 })
+  }
   const bank = await loadBank(payload)
 
   if (bank.topics.length === 0) {
