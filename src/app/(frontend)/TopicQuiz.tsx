@@ -67,7 +67,7 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
 
   if (questions.length === 0) return <CompleteButton slug={slug} next={next} answers={{}} />
 
-  if (done.includes(slug) && !retake) {
+  if (done.includes(slug) && !retake && !evaluated) {
     return (
       <>
         <CompleteButton slug={slug} next={next} />
@@ -110,6 +110,12 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
       return
     }
     setEvaluated(true)
+    requestAnimationFrame(() => document.getElementById('mini-vysledok')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  }
+
+  const retry = () => {
+    setAttempt((a) => a + 1)
+    document.getElementById('mini-kviz')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   return (
@@ -120,6 +126,27 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
           Overte si, čo ste si zapamätali. Na prejdenie témy treba aspoň {need} správne odpovede z {total}.
         </p>
       </div>
+
+      {evaluated && (
+        <div id="mini-vysledok" className={`quiz-result ${passed ? 'quiz-result--pass' : 'quiz-result--fail'}`}>
+          <div className="quiz-result__score">
+            {correctCount} / {total}
+          </div>
+          <div className="quiz-result__label">
+            {passed
+              ? correctCount === total
+                ? 'Výborne, všetky odpovede sú správne. Tému ste zvládli.'
+                : `Tému ste zvládli – správne ${correctCount} z ${total}.`
+              : `Na prejdenie témy treba aspoň ${need} správne odpovede z ${total}.`}
+          </div>
+          <p className="quiz-result__meta">Pri každej otázke nižšie nájdete správnu odpoveď a vysvetlenie.</p>
+          {!passed && (
+            <button type="button" className="govuk-button" style={{ marginBottom: 0 }} onClick={retry}>
+              Skúsiť znova
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="quiz-progress">
         <div className="quiz-progress__bar">
@@ -168,32 +195,10 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
 
       {evaluated &&
         (passed ? (
-          <>
-            <div className="quiz-result quiz-result--pass">
-              <div className="quiz-result__score">
-                {correctCount} / {total}
-              </div>
-              <div className="quiz-result__label">Výborne, tému ste zvládli.</div>
-            </div>
-            <CompleteButton slug={slug} next={next} answers={sel} />
-          </>
+          <CompleteButton slug={slug} next={next} answers={sel} />
         ) : (
-          <div className="quiz-result quiz-result--fail">
-            <div className="quiz-result__score">
-              {correctCount} / {total}
-            </div>
-            <div className="quiz-result__label">
-              Na prejdenie témy treba aspoň {need} správne odpovede. Prečítajte si tému ešte raz a skúste to znova.
-            </div>
-            <button
-              type="button"
-              className="govuk-button"
-              style={{ marginBottom: 0 }}
-              onClick={() => {
-                setAttempt((a) => a + 1)
-                document.getElementById('mini-kviz')?.scrollIntoView({ behavior: 'smooth' })
-              }}
-            >
+          <div className="test-submit">
+            <button type="button" className="govuk-button govuk-button--start" onClick={retry}>
               Skúsiť znova
             </button>
           </div>
