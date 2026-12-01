@@ -903,3 +903,21 @@ body { color: #0b0c0c; }
 .my-ex__list li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid #e3e6eb; font-size: 17px; }
 .my-ex__list li .govuk-link { flex: 1; }
 .my-ex__res { color: #374151; font-size: 16px; }
+
+// cvičenia modulu 3
+.ex-mail__to { font-size: 15px; margin-top: 2px; }
+.ex-mail__quote { display: flex; flex-direction: column; gap: 2px; background: #f6f7f9; border-left: 4px solid #c4cbd4; padding: 10px 14px; border-radius: 4px; }
+.ex-mail__quote small { color: #6b7280; font-size: 13px; }
+.ex-mail__atts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.ex-mail__atts .ex-spot--block { margin: 0; }
+.ex-mail__attcard { display: flex; gap: 12px; align-items: center; border: 1px solid #d0d5dd; border-radius: 8px; padding: 10px 12px; }
+.ex-mail__attcard strong { display: block; font-size: 15px; }
+.ex-mail__attcard small { display: block; font-size: 13px; color: #374151; }
+.ex-mail__fileicon { flex-shrink: 0; width: 36px; height: 42px; border-radius: 4px; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.ex-mail__fileicon--xls { background: #00703c; }
+.ex-mail__fileicon--doc { background: #1d4290; }
+.ex-mail__fileicon--pdf { background: #b1250f; }
+.ex-card__detail { margin: 6px 0 0; font-size: 17px; color: #374151; }
+.ex-options--row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ex-options--row .ex-option { text-align: center; }
+.ex-card + .ex-q { margin-top: 24px; }

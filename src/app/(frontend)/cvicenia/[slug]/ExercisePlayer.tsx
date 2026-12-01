@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import React, { useCallback, useMemo, useState } from 'react'
-import type { CardItem, DeskScene, DialogNode, EmailScene, Exercise, MfaItem, Scene, SmsScene, Spot, UrlItem } from '@/exercises/data'
+import type { CardItem, ChoiceItem, DeskScene, DialogNode, EmailScene, Exercise, MfaItem, PostScene, Scene, SmsScene, Spot, UrlItem } from '@/exercises/data'
 import { exerciseMax } from '@/exercises/data'
 import { estimatePassword, PASSWORD_EXAMPLES } from '@/exercises/password'
 
@@ -103,6 +103,8 @@ export default function ExercisePlayer({ exercise, best }: { exercise: Exercise;
       return <Mfa key={run} items={exercise.items} onFinish={finish} />
     case 'password':
       return <Password key={run} onFinish={finish} />
+    case 'choice':
+      return <Choice key={run} question={exercise.question} items={exercise.items} onFinish={finish} />
   }
 }
 
@@ -183,13 +185,14 @@ function Hotspot({ scenes, onFinish }: { scenes: Scene[]; onFinish: Finish }) {
       {scenes.length > 1 && <Progress i={idx} n={scenes.length} label="Správa" />}
       <h2 className="govuk-heading-m">{scene.title}</h2>
       <p className="govuk-body">
-        Klikajte na miesta, ktoré sú podozrivé. Nájdite <strong>{keys.length}</strong> {keys.length < 5 ? 'varovné znaky' : 'varovných znakov'}.
+        {('prompt' in scene && scene.prompt) || 'Klikajte na miesta, ktoré sú podozrivé.'} Nájdite <strong>{keys.length}</strong> {keys.length < 5 ? 'varovné znaky' : 'varovných znakov'}.
       </p>
       <div className="ex-hot">
         <div className="ex-hot__stage">
           {scene.kind === 'email' && <EmailView s={scene} H={H} />}
           {scene.kind === 'sms' && <SmsView s={scene} H={H} />}
           {scene.kind === 'desk' && <DeskView s={scene} state={state} click={click} />}
+          {scene.kind === 'post' && <PostView s={scene} state={state} click={click} />}
         </div>
         <aside className="ex-hot__side">
           <div className="ex-hot__count">
@@ -236,7 +239,7 @@ function Hotspot({ scenes, onFinish }: { scenes: Scene[]; onFinish: Finish }) {
 }
 
 type HotState = 'plain' | { n: number; kind: 'found' | 'missed' }
-type HProps = { k: string; children: React.ReactNode; block?: boolean }
+type HProps = { k: string; children: React.ReactNode; block?: boolean; key?: React.Key }
 
 function Hot({ state, onClick, children, block }: { state: HotState; onClick: () => void; children: React.ReactNode; block?: boolean }) {
   const cls = state === 'plain' ? '' : ` is-${state.kind}`
@@ -267,7 +270,7 @@ function EmailView({ s, H }: { s: EmailScene; H: (p: HProps) => React.ReactEleme
         <span />
         <span />
         <span />
-        <em>Doručená pošta</em>
+        <em>{s.to ? 'Nová správa – koncept' : 'Doručená pošta'}</em>
       </div>
       <div className="ex-mail__head">
         <div className="ex-mail__subject">
@@ -281,7 +284,15 @@ function EmailView({ s, H }: { s: EmailScene; H: (p: HProps) => React.ReactEleme
             <H k="from">
               <strong>{s.fromName}</strong> &lt;{s.fromAddr}&gt;
             </H>
-            <div className="ex-mail__meta">Komu: mne · {s.date}</div>
+            {s.to ? (
+              <div className="ex-mail__to">
+                Komu:{' '}
+                <H k="to">{s.to}</H>
+                <span className="ex-mail__meta"> · {s.date}</span>
+              </div>
+            ) : (
+              <div className="ex-mail__meta">Komu: mne · {s.date}</div>
+            )}
           </div>
         </div>
       </div>
@@ -320,6 +331,30 @@ function EmailView({ s, H }: { s: EmailScene; H: (p: HProps) => React.ReactEleme
         <p>
           <H k="signature">{s.signature}</H>
         </p>
+        {s.quoted && (
+          <H k="quoted" block>
+            <span className="ex-mail__quote">
+              <small>———— Pôvodná správa ————</small>
+              <small>{s.quoted.header}</small>
+              <span>{s.quoted.text}</span>
+            </span>
+          </H>
+        )}
+        {s.attachments && (
+          <div className="ex-mail__atts">
+            {s.attachments.map((a, i) => (
+              <H key={a.name} k={`att${i}`} block>
+                <span className="ex-mail__attcard">
+                  <span className={`ex-mail__fileicon ex-mail__fileicon--${a.kind}`}>{a.kind.toUpperCase()}</span>
+                  <span>
+                    <strong>{a.name}</strong>
+                    <small>{a.preview}</small>
+                  </span>
+                </span>
+              </H>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -347,28 +382,18 @@ function SmsView({ s, H }: { s: SmsScene; H: (p: HProps) => React.ReactElement }
   )
 }
 
-function DeskView({ s, state, click }: { s: DeskScene; state: (k: string) => HotState; click: (k: string) => void }) {
-  // Kliknuteľné oblasti stola: [kľúč, x, y, w, h] – rámik a číslo po nájdení
-  const areas: [string, number, number, number, number][] = [
-    ['screen', 232, 58, 300, 182],
-    ['postit', 470, 46, 76, 70],
-    ['usb', 560, 318, 74, 36],
-    ['papers', 40, 268, 170, 120],
-    ['badge', 640, 262, 100, 116],
-  ]
-  const decoys: [string, number, number, number, number][] = [
-    ['mug', 120, 196, 66, 70],
-    ['plant', 640, 120, 90, 136],
-    ['keyboard', 270, 300, 230, 54],
-  ]
-  const g = (k: string, x: number, y: number, w: number, h: number) => {
-    const st = s.spots[k as keyof DeskScene['spots']] ? state(k) : 'plain'
+type Area = [string, number, number, number, number]
+
+// Kliknuteľná oblasť v SVG scéne: rámik a číslo (vľavo hore) po nájdení
+function hitArea(spots: Record<string, Spot | undefined>, state: (k: string) => HotState, click: (k: string) => void, label: (k: string) => string) {
+  return function A([k, x, y, w, h]: Area) {
+    const st = spots[k] ? state(k) : 'plain'
     return (
       <g
         key={k}
         role="button"
         tabIndex={0}
-        aria-label={k}
+        aria-label={label(k)}
         className="ex-desk__hit"
         onClick={() => click(k)}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), click(k))}
@@ -385,6 +410,104 @@ function DeskView({ s, state, click }: { s: DeskScene; state: (k: string) => Hot
       </g>
     )
   }
+}
+
+const POST_LABELS: Record<string, string> = {
+  text: 'Text príspevku',
+  board: 'Tabuľa na stene',
+  monitor: 'Monitor',
+  badge: 'Vstupná karta',
+  face: 'Tvár',
+  plant: 'Rastlina',
+  mug: 'Hrnček',
+}
+
+function PostView({ s, state, click }: { s: PostScene; state: (k: string) => HotState; click: (k: string) => void }) {
+  const A = hitArea(s.spots as Record<string, Spot>, state, click, (k) => POST_LABELS[k] || k)
+  const areas: Area[] = [
+    ['text', 26, 76, 728, 58],
+    ['board', 52, 162, 228, 160],
+    ['monitor', 488, 166, 220, 150],
+    ['badge', 342, 388, 96, 74],
+  ]
+  const decoys: Area[] = [
+    ['face', 352, 270, 76, 84],
+    ['plant', 712, 300, 60, 120],
+    ['mug', 600, 384, 60, 60],
+  ]
+  const words = s.text.split(' ')
+  const lines: string[] = ['']
+  for (const w of words) {
+    if ((lines[lines.length - 1] + ' ' + w).length > 72) lines.push(w)
+    else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim()
+  }
+  return (
+    <svg className="ex-desk" viewBox="0 0 780 480" role="img" aria-label="Príspevok na sociálnej sieti s fotkou z kancelárie">
+      <rect width="780" height="480" fill="#fff" />
+      <circle cx="44" cy="36" r="18" fill="#c7d2e3" />
+      <text x="72" y="32" fontSize="15" fontWeight="700" fill="#0b0c0c" fontFamily="sans-serif">{s.author}</text>
+      <text x="72" y="51" fontSize="12" fill="#6b7280" fontFamily="sans-serif">pred 5 min · verejné</text>
+      {lines.map((l, i) => (
+        <text key={i} x="34" y={100 + i * 22} fontSize="16" fill="#0b0c0c" fontFamily="sans-serif">
+          {l}
+        </text>
+      ))}
+      {/* fotka */}
+      <rect x="26" y="146" width="728" height="320" rx="6" fill="#dfe5ee" />
+      <rect x="26" y="400" width="728" height="66" fill="#c9a57a" />
+      {/* tabuľa */}
+      <rect x="60" y="170" width="212" height="144" rx="4" fill="#fff" stroke="#9aa3ae" strokeWidth="2" />
+      {s.board.map((l, i) => (
+        <text key={i} x="74" y={196 + i * 24} fontSize={i === 0 ? 14 : 13} fontWeight={i === 0 || i > 2 ? 700 : 400} fill={i === 0 ? '#1d4290' : '#0b0c0c'} fontFamily="sans-serif">
+          {l}
+        </text>
+      ))}
+      {/* monitor */}
+      <rect x="496" y="174" width="204" height="130" rx="6" fill="#2b2f36" />
+      <rect x="506" y="184" width="184" height="110" rx="2" fill="#fff" />
+      <rect x="506" y="184" width="184" height="16" fill="#1d4290" />
+      {s.inbox.map((l, i) => (
+        <text key={i} x="514" y={218 + i * 20} fontSize="11" fill="#0b0c0c" fontFamily="sans-serif">
+          {l}
+        </text>
+      ))}
+      <rect x="586" y="304" width="24" height="24" fill="#6b7280" />
+      <rect x="560" y="326" width="76" height="8" rx="4" fill="#6b7280" />
+      {/* rastlina a hrnček */}
+      <rect x="722" y="372" width="40" height="40" rx="5" fill="#8a5a3c" />
+      <path d="M742 372c-18-16-22-40-10-58 4 18 10 32 10 58zM742 372c16-20 26-36 16-60-8 18-14 36-16 60z" fill="#3d8b4f" />
+      <rect x="610" y="392" width="38" height="44" rx="5" fill="#fff" stroke="#1d4290" strokeWidth="3" />
+      <path d="M648 402h7a7 7 0 0 1 0 18h-7" fill="none" stroke="#1d4290" strokeWidth="3" />
+      {/* človek s kartou */}
+      <circle cx="390" cy="310" r="32" fill="#f2c9a5" />
+      <path d="M358 304 Q390 256 422 304" fill="#4b3a2f" />
+      <path d="M326 466 Q328 362 390 358 Q452 362 454 466 Z" fill="#5b7fbf" />
+      <path d="M372 360 L386 400 M408 360 L394 400" stroke="#1d4290" strokeWidth="3" />
+      <rect x="356" y="398" width="68" height="52" rx="4" fill="#fff" stroke="#1d4290" strokeWidth="2" />
+      <rect x="363" y="406" width="18" height="24" rx="2" fill="#c7d2e3" />
+      <text x="386" y="418" fontSize="9" fontWeight="700" fill="#1d4290" fontFamily="sans-serif">{s.badge}</text>
+      <text x="386" y="432" fontSize="8" fontWeight="700" fill="#1d4290" fontFamily="sans-serif">ÚRAD</text>
+      {decoys.map(A)}
+      {areas.filter(([k]) => s.spots[k as keyof PostScene['spots']]).map(A)}
+    </svg>
+  )
+}
+
+function DeskView({ s, state, click }: { s: DeskScene; state: (k: string) => HotState; click: (k: string) => void }) {
+  // Kliknuteľné oblasti stola: [kľúč, x, y, w, h] – rámik a číslo po nájdení
+  const areas: Area[] = [
+    ['screen', 232, 58, 300, 182],
+    ['postit', 470, 46, 76, 70],
+    ['usb', 560, 318, 74, 36],
+    ['papers', 40, 268, 170, 120],
+    ['badge', 640, 262, 100, 116],
+  ]
+  const decoys: Area[] = [
+    ['mug', 120, 196, 66, 70],
+    ['plant', 640, 120, 90, 136],
+    ['keyboard', 270, 300, 230, 54],
+  ]
+  const A = hitArea(s.spots as Record<string, Spot>, state, click, (k) => k)
   return (
     <svg className="ex-desk" viewBox="0 0 780 440" role="img" aria-label="Pracovný stôl kolegu">
       {/* stena a stôl */}
@@ -441,8 +564,8 @@ function DeskView({ s, state, click }: { s: DeskScene; state: (k: string) => Hot
       <rect x="690" y="328" width="24" height="5" rx="2" fill="#9ca3af" />
       <text x="662" y="356" fontSize="9" fill="#1d4290" fontFamily="sans-serif" fontWeight="700">VSTUP</text>
       {/* klikacie oblasti */}
-      {decoys.map(([k, x, y, w, h]) => g(k, x, y, w, h))}
-      {areas.filter(([k]) => s.spots[k as keyof DeskScene['spots']]).map(([k, x, y, w, h]) => g(k, x, y, w, h))}
+      {decoys.map(A)}
+      {areas.filter(([k]) => s.spots[k as keyof DeskScene['spots']]).map(A)}
     </svg>
   )
 }
@@ -492,6 +615,62 @@ function Cards({ items, onFinish }: { items: CardItem[]; onFinish: Finish }) {
           </Feedback>
           <button type="button" className="govuk-button" onClick={next}>
             {i === items.length - 1 ? 'Zobraziť výsledok' : 'Ďalšia správa'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+// ───────────────────────────── výber z možností pri dokumente
+function Choice({ question, items, onFinish }: { question: string; items: ChoiceItem[]; onFinish: Finish }) {
+  const [i, setI] = useState(0)
+  const [pick, setPick] = useState<number | null>(null)
+  const [score, setScore] = useState(0)
+  const it = items[i]
+  const answered = pick !== null
+
+  const choose = (k: number) => {
+    if (answered) return
+    setPick(k)
+    if (k === it.correct) setScore((x) => x + 1)
+  }
+  const next = () => {
+    if (i === items.length - 1) return onFinish(score)
+    setI(i + 1)
+    setPick(null)
+  }
+
+  return (
+    <div className="ex-narrow">
+      <Progress i={i} n={items.length} label="Položka" />
+      <div className="ex-card">
+        <div className="ex-card__head">
+          <span className="ex-pill">{it.label}</span>
+        </div>
+        <p className="ex-card__text">
+          <strong>{it.title}</strong>
+        </p>
+        {it.detail && <p className="ex-card__detail">{it.detail}</p>}
+      </div>
+      <h2 className="govuk-heading-s ex-q">{it.question || question}</h2>
+      <div className={`ex-options${it.options.length <= 4 ? ' ex-options--row' : ''}`}>
+        {it.options.map((o, k) => {
+          const cls = !answered ? '' : k === it.correct ? ' is-correct' : k === pick ? ' is-wrong' : ' is-dim'
+          return (
+            <button key={k} type="button" className={`ex-option${cls}`} onClick={() => choose(k)} disabled={answered}>
+              {o}
+            </button>
+          )
+        })}
+      </div>
+      {answered && (
+        <>
+          <Feedback ok={pick === it.correct} title={pick === it.correct ? 'Správne' : `Nesprávne – správne je: ${it.options[it.correct]}`}>
+            {it.explain}
+          </Feedback>
+          <button type="button" className="govuk-button" onClick={next}>
+            {i === items.length - 1 ? 'Zobraziť výsledok' : 'Ďalej'}
           </button>
         </>
       )}

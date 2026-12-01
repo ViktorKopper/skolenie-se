@@ -95,6 +95,15 @@ export const seedModules: SeedModule[] = [
     courseTitle: 'Školenie o kyberbezpečnosti – základy kyberbezpečnosti',
     required: true,
   },
+  {
+    slug: 'ochrana-informacii',
+    title: 'Ochrana informácií a povinnosti zamestnanca',
+    order: 3,
+    icon: 'doc-lock',
+    description: 'Klasifikácia a osobné údaje, e-mail a papier, návštevy, odchod zo zamestnania a čo od vás vyžaduje zákon.',
+    courseTitle: 'Školenie o kyberbezpečnosti – ochrana informácií',
+    required: true,
+  },
 ]
 
 export type SeedTopic = {

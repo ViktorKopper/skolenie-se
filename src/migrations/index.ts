@@ -3,6 +3,7 @@ import * as migration_20261125_081916_certificates from './20261125_081916_certi
 import * as migration_20261130_120235_certificate_verifications from './20261130_120235_certificate_verifications';
 import * as migration_20261201_120552_modules from './20261201_120552_modules';
 import * as migration_20261201_123118_exercises from './20261201_123118_exercises';
+import * as migration_20261201_133149_module3 from './20261201_133149_module3';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261201_123118_exercises.up,
     down: migration_20261201_123118_exercises.down,
-    name: '20261201_123118_exercises'
+    name: '20261201_123118_exercises',
+  },
+  {
+    up: migration_20261201_133149_module3.up,
+    down: migration_20261201_133149_module3.down,
+    name: '20261201_133149_module3'
   },
 ];

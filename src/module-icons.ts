@@ -7,6 +7,7 @@ export const MODULE_ICONS = [
   { value: 'cloud', label: 'Oblak (údaje, cloud)' },
   { value: 'alert', label: 'Výstraha (incidenty)' },
   { value: 'book', label: 'Kniha (všeobecné)' },
+  { value: 'doc-lock', label: 'Dokument so zámkom (ochrana informácií)' },
 ] as const
 
 export type ModuleIconName = (typeof MODULE_ICONS)[number]['value']
@@ -28,4 +29,13 @@ export const MODULE_ICON_PATHS: Record<ModuleIconName, string[]> = {
   cloud: ['M17.5 19H8a5 5 0 1 1 1.1-9.9A6 6 0 0 1 20.6 11 4 4 0 0 1 17.5 19z'],
   alert: ['M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', 'M12 9v4', 'M12 17h.01'],
   book: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20', 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'],
+  'doc-lock': [
+    'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4',
+    'M13 2v5h5l-5-5z',
+    'M18 7v3',
+    'M14 16h7a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z',
+    'M15.5 16v-1.5a2 2 0 0 1 4 0V16',
+    'M8 12h6',
+    'M8 16h3',
+  ],
 }

@@ -4,9 +4,10 @@ import config from '@/payload.config'
 import { seedModules, topics as topicsModule1 } from '@/seed-data'
 import { questions as questionsModule1 } from '@/seed-questions'
 import { questionsModule2, topicsModule2 } from '@/seed-module2'
+import { questionsModule3, topicsModule3 } from '@/seed-module3'
 
-const topics = [...topicsModule1, ...topicsModule2]
-const questions = [...questionsModule1, ...questionsModule2]
+const topics = [...topicsModule1, ...topicsModule2, ...topicsModule3]
+const questions = [...questionsModule1, ...questionsModule2, ...questionsModule3]
 import { isAdminUser } from '@/access'
 
 export const dynamic = 'force-dynamic'

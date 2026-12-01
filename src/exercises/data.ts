@@ -17,7 +17,16 @@ export type EmailScene = {
   link?: string
   attachment?: string
   signature: string
-  spots: Partial<Record<'from' | 'subject' | 'greeting' | 'urgency' | 'link' | 'attachment' | 'signature' | 'body0' | 'body1' | 'body2', Spot>>
+  to?: string // zobrazí riadok Komu (inak „Komu: mne“) a okno ako koncept
+  prompt?: string // vlastná inštrukcia namiesto „Klikajte na miesta, ktoré sú podozrivé.“
+  quoted?: { header: string; text: string } // preposlaná história pod správou
+  attachments?: { name: string; kind: 'xls' | 'doc' | 'pdf'; preview: string }[] // prílohy s náhľadom
+  spots: Partial<
+    Record<
+      'from' | 'to' | 'subject' | 'greeting' | 'urgency' | 'link' | 'attachment' | 'signature' | 'body0' | 'body1' | 'body2' | 'quoted' | 'att0' | 'att1',
+      Spot
+    >
+  >
 }
 
 export type SmsScene = {
@@ -36,7 +45,21 @@ export type DeskScene = {
   spots: Partial<Record<'postit' | 'screen' | 'usb' | 'papers' | 'badge' | 'phone', Spot>>
 }
 
-export type Scene = EmailScene | SmsScene | DeskScene
+export type PostScene = {
+  kind: 'post'
+  title: string
+  prompt?: string
+  author: string
+  text: string
+  board: string[]
+  inbox: string[]
+  badge: string
+  spots: Partial<Record<'text' | 'board' | 'monitor' | 'badge', Spot>>
+}
+
+export type Scene = EmailScene | SmsScene | DeskScene | PostScene
+
+export type ChoiceItem = { label: string; title: string; detail?: string; question?: string; options: string[]; correct: number; explain: string }
 
 export type CardItem = {
   channel: 'E-mail' | 'SMS' | 'Telefonát' | 'Teams' | 'List'
@@ -68,9 +91,13 @@ export type Exercise =
   | (Base & { type: 'dialog'; intro: string; nodes: DialogNode[] })
   | (Base & { type: 'mfa'; items: MfaItem[] })
   | (Base & { type: 'password' })
+  | (Base & { type: 'choice'; question: string; items: ChoiceItem[] })
 
 const SE = 'socialne-inzinierstvo'
 const M2 = 'zaklady-kyberbezpecnosti'
+const M3 = 'ochrana-informacii'
+const LEVELS = ['Verejné', 'Interné', 'Citlivé', 'Utajovaná skutočnosť']
+const SEND = ['Áno', 'Áno, ale chránene', 'Nie']
 
 export const EXERCISES: Exercise[] = [
   // ───────────────────────────── 1. Nájdi znaky podvodu
@@ -272,6 +299,118 @@ export const EXERCISES: Exercise[] = [
     minutes: 3,
     type: 'password',
   },
+  // ───────────────────────────── 8. Zaraď dokument (modul 3)
+  {
+    slug: 'zarad-dokument',
+    title: 'Zaraď dokument',
+    summary: 'Osem dokumentov z bežnej práce. Pri každom rozhodnite, akú ochranu potrebuje.',
+    icon: 'folder-sort',
+    module: M3,
+    topics: ['klasifikacia', 'osobne-udaje'],
+    minutes: 4,
+    type: 'choice',
+    question: 'Akú úroveň citlivosti má tento dokument?',
+    items: [
+      { label: 'Dokument', title: 'Tlačová správa o výsledkoch projektu', detail: 'Už zverejnená na webe úradu.', options: LEVELS, correct: 0, explain: 'Dokument určený na zverejnenie a už zverejnený je verejný.' },
+      { label: 'Dokument', title: 'Zápisnica z porady oddelenia', detail: 'Rozdelenie úloh na budúci mesiac.', options: LEVELS, correct: 1, explain: 'Bežný pracovný dokument pre zamestnancov úradu – interný, nie pre verejnosť.' },
+      { label: 'Tabuľka', title: 'Výplaty zamestnancov odboru', detail: 'Mená, osobné čísla a sumy.', options: LEVELS, correct: 2, explain: 'Mzdy a osobné údaje sú citlivé – vidieť ich majú len tí, ktorí ich potrebujú na prácu.' },
+      { label: 'Dokument', title: 'Organizačný pokyn o čerpaní dovoleniek', detail: 'Platí pre všetkých zamestnancov úradu.', options: LEVELS, correct: 1, explain: 'Pokyn je určený zamestnancom úradu, verejnosti sa nezverejňuje – je interný.' },
+      { label: 'Dokument', title: 'Bezpečnostná dokumentácia', detail: 'Schéma siete úradu a zoznam serverov.', options: LEVELS, correct: 2, explain: 'Informácie o infraštruktúre by útočníkovi uľahčili útok. Je to citlivý dokument s úzkym okruhom prístupu.' },
+      { label: 'Priečinok', title: 'Ponuky uchádzačov vo verejnom obstarávaní', detail: 'Pred vyhodnotením súťaže.', options: LEVELS, correct: 2, explain: 'Únik ponúk pred vyhodnotením by mohol ovplyvniť súťaž. Do vyhodnotenia sú citlivé.' },
+      { label: 'List', title: 'Doručená písomnosť s označením „VYHRADENÉ“', detail: 'Stupeň utajenia podľa zákona č. 215/2004 Z. z.', options: LEVELS, correct: 3, explain: 'Vyhradené je zákonný stupeň utajenia. Pracuje s ním len oprávnená osoba – ak ňou nie ste, nič s dokumentom nerobte a nahláste to.' },
+      { label: 'Zmluva', title: 'Zmluva z Centrálneho registra zmlúv', detail: 'Zverejnená podľa zákona.', options: LEVELS, correct: 0, explain: 'Zverejnená zmluva je verejná. Interné podklady k nej (napríklad vyjednávanie) však nie.' },
+    ],
+  },
+
+  // ───────────────────────────── 9. Komu to môžem poslať? (modul 3)
+  {
+    slug: 'komu-to-poslat',
+    title: 'Komu to môžem poslať?',
+    summary: 'Dokument, príjemca a spôsob. Rozhodnite, či sa to smie poslať – a ako.',
+    icon: 'send-check',
+    module: M3,
+    topics: ['klasifikacia', 'osobne-udaje', 'email-prilohy', 'odchod'],
+    minutes: 4,
+    type: 'choice',
+    question: 'Smiete to poslať?',
+    items: [
+      { label: 'E-mail', title: 'Pozvánka na verejný seminár', detail: '→ 40 externým účastníkom, adresy v skrytej kópii', options: SEND, correct: 0, explain: 'Verejná pozvánka s adresami v skrytej kópii je v poriadku – účastníci navzájom nevidia svoje adresy.' },
+      { label: 'E-mail', title: 'Zoznam žiadateľov s rodnými číslami', detail: '→ kolegovi z iného odboru, ktorý s nimi nepracuje', options: SEND, correct: 2, explain: 'Osobné údaje dostane len ten, kto ich potrebuje na prácu. Rovnaký úrad nestačí.' },
+      { label: 'E-mail', title: 'Zoznam žiadateľov (meno, telefón)', detail: '→ zmluvnému spracovateľovi, ktorý pre úrad robí prieskum', options: SEND, correct: 1, explain: 'Spracovateľ údaje potrebuje a má zmluvu, ale osobné údaje mimo úradu posielajte len chráneným spôsobom podľa postupu úradu.' },
+      { label: 'E-mail', title: 'Interná zápisnica z porady', detail: '→ bývalému kolegovi, ktorý odišiel minulý mesiac', options: SEND, correct: 2, explain: 'Odchodom zanikol dôvod, prečo mal k interným dokumentom prístup.' },
+      { label: 'Príloha', title: 'Návrh zmluvy s internými komentármi', detail: '→ dodávateľovi, ako Word', options: SEND, correct: 2, explain: 'V takejto podobe nie: komentáre prezradia vyjednávaciu pozíciu úradu. Odstráňte ich a pošlite čistú verziu, najlepšie ako PDF.' },
+      { label: 'Odkaz', title: 'Bezpečnostná správa o zraniteľnostiach', detail: '→ kolegovi z IT, ktorý ich opravuje, odkazom z úložiska úradu', options: SEND, correct: 0, explain: 'Kolega ju potrebuje na prácu a odkaz z úložiska úradu dokument neodnáša mimo úradu.' },
+      { label: 'E-mail', title: 'Rozpracovaný rozpočet odboru', detail: '→ na vlastný súkromný e-mail, aby ste ho dokončili doma', options: SEND, correct: 2, explain: 'Pracovné dokumenty nepatria do súkromných schránok. Na prácu mimo úradu použite prístup, ktorý úrad poskytuje.' },
+    ],
+  },
+
+  // ───────────────────────────── 10. Pred odoslaním (modul 3)
+  {
+    slug: 'pred-odoslanim',
+    title: 'Pred odoslaním',
+    summary: 'E-mail pre externého partnera je pripravený na odoslanie. Nájdite, čo by z úradu odišlo navyše.',
+    icon: 'paperclip',
+    module: M3,
+    topics: ['email-prilohy', 'klasifikacia'],
+    minutes: 3,
+    type: 'hotspot',
+    scenes: [
+      {
+        kind: 'email',
+        title: 'Preposlaná pozvánka s podkladmi',
+        prompt: 'Klikajte na to, čo by z úradu nemalo odísť.',
+        fromName: 'Vy',
+        fromAddr: 'meno.priezvisko@urad.sk',
+        to: 'anna.kral@firma-a.sk; peter.biely@firma-b.sk; jana.cerna@firma-c.sk; +37 ďalších',
+        subject: 'FW: Podklady k stretnutiu partnerov',
+        date: 'koncept',
+        greeting: 'Dobrý deň,',
+        body: ['v prílohe posielam podklady k štvrtkovému stretnutiu partnerov projektu.'],
+        signature: 'S pozdravom, oddelenie projektov',
+        quoted: { header: 'Od: Marek H. (interné) · Komu: tím projektu', text: '„S firmou B máme zlé skúsenosti, nech podpíšu čím skôr, kým si nevšimnú zmenu termínov.“' },
+        attachments: [
+          { name: 'rozpocet_2027.xlsx', kind: 'xls', preview: 'Hárky: Rozpočet · mzdy (skrytý)' },
+          { name: 'navrh_zmluvy.docx', kind: 'doc', preview: 'Komentár J. Malá: „Najviac môžeme ustúpiť o 15 %.“' },
+        ],
+        spots: {
+          to: { id: 'to', title: '40 externých adries v poli Komu', explain: 'Každý účastník uvidí e-mailové adresy všetkých ostatných. Pri hromadnej správe von patria adresy do skrytej kópie.' },
+          quoted: { id: 'quoted', title: 'Interná poznámka v histórii vlákna', explain: 'Preposlané vlákno nesie aj staršie interné správy. Pred preposlaním von ho prečítajte celé alebo napíšte novú správu.' },
+          att0: { id: 'att0', title: 'Skrytý hárok v Exceli', explain: 'Skrytý hárok „mzdy“ si príjemca zobrazí jedným klikom. Odstráňte ho, alebo pošlite len PDF s tým, čo partner potrebuje.' },
+          att1: { id: 'att1', title: 'Komentáre v návrhu zmluvy', explain: 'Interný komentár prezradí vyjednávaciu pozíciu úradu. Pred odoslaním použite Skontrolovať dokument a pošlite čistú verziu.' },
+        },
+      },
+    ],
+  },
+
+  // ───────────────────────────── 11. Pred zverejnením (modul 3)
+  {
+    slug: 'pred-zverejnenim',
+    title: 'Pred zverejnením',
+    summary: 'Kolegyňa chce zverejniť fotku z kancelárie. Nájdite, čo na nej nemá byť.',
+    icon: 'camera',
+    module: M3,
+    topics: ['zverejnovanie', 'tlac-skartovanie'],
+    minutes: 3,
+    type: 'hotspot',
+    scenes: [
+      {
+        kind: 'post',
+        title: 'Príspevok na sociálnej sieti',
+        prompt: 'Klikajte na to, čo by sa nemalo zverejniť.',
+        author: 'Martina K.',
+        text: 'Budúci týždeň je celé oddelenie na teambuildingu. Kancelária bude prázdna, konečne oddych!',
+        board: ['Migrácia systémov', '1. pošta – 12/2026', '2. VPN – 01/2027', 'Wi-Fi: URAD-HOST', 'heslo: Zima2026!'],
+        inbox: ['Hlavná P. – Rozpočet', 'Kráľ M. – VO tender', 'IT – Odstávka VPN', 'Riaditeľ – Porada'],
+        badge: 'J. Malá',
+        spots: {
+          text: { id: 'text', title: 'Ohlásená neprítomnosť', explain: 'Útočník sa dozvie, kedy nikto z oddelenia nezdvihne telefón a nemôže si nič overiť. Zážitky zdieľajte až po návrate.' },
+          board: { id: 'board', title: 'Tabuľa s plánom a heslom k Wi-Fi', explain: 'Plán migrácie prezrádza, ktoré systémy sa menia a kedy. Heslo k Wi-Fi na fotke je zverejnené heslo.' },
+          monitor: { id: 'monitor', title: 'Čitateľný monitor', explain: 'Zoznam e-mailov prezrádza mená, témy aj prebiehajúce obstarávanie. Pred fotením monitor zamknite alebo ho nemajte v zábere.' },
+          badge: { id: 'badge', title: 'Vstupná karta', explain: 'Podľa fotky sa dá karta s menom a logom napodobniť. Pred fotením ju schovajte.' },
+        },
+      },
+    ],
+  },
 ]
 
 export const exerciseBySlug = (slug: string) => EXERCISES.find((e) => e.slug === slug) || null
@@ -284,6 +423,7 @@ export function exerciseMax(e: Exercise): number {
     case 'cards':
     case 'url':
     case 'mfa':
+    case 'choice':
       return e.items.length
     case 'dialog':
     case 'password':

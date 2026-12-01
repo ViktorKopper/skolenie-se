@@ -211,7 +211,7 @@ export interface Module {
   title: string;
   slug: string;
   order?: number | null;
-  icon?: ('mask' | 'shield' | 'key' | 'laptop' | 'cloud' | 'alert' | 'book') | null;
+  icon?: ('mask' | 'shield' | 'key' | 'laptop' | 'cloud' | 'alert' | 'book' | 'doc-lock') | null;
   required?: boolean | null;
   published?: boolean | null;
   /**
