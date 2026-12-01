@@ -10,7 +10,7 @@ export const TestResults: CollectionConfig = {
   labels: { singular: 'Výsledok testu', plural: 'Výsledky testov' },
   admin: {
     useAsTitle: 'email',
-    defaultColumns: ['name', 'email', 'percent', 'passed', 'completedAt'],
+    defaultColumns: ['name', 'email', 'module', 'percent', 'passed', 'completedAt'],
     description: 'Každý pokus o záverečný test. Export do CSV: /test/export (len po prihlásení do adminu).',
   },
   access: {
@@ -21,6 +21,7 @@ export const TestResults: CollectionConfig = {
   },
   fields: [
     { name: 'user', type: 'relationship', relationTo: 'users', label: 'Používateľ', index: true },
+    { name: 'module', type: 'relationship', relationTo: 'modules', label: 'Modul', index: true },
     {
       type: 'row',
       fields: [

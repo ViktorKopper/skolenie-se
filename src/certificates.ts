@@ -15,6 +15,9 @@ const TZ = 'Europe/Bratislava'
 export const fmtSkDate = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString('sk-SK', { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' }) : '–'
 
+// slovenské tvary podľa počtu: 1 téma, 2 – 4 témy, 5+ tém
+export const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many)
+
 export type CertStatus = 'valid' | 'expiring' | 'expired' | 'revoked'
 
 export const CERT_STATUS_LABEL: Record<CertStatus, string> = {
@@ -91,10 +94,18 @@ async function departmentName(payload: Payload, ou: string) {
   return ((d.docs[0] as AnyDoc | undefined)?.name as string) || ou
 }
 
-export async function activeCertificate(payload: Payload, userId: string | number): Promise<AnyDoc | null> {
+// moduleId: osvedčenie sa vydáva za každý modul zvlášť
+export async function activeCertificate(payload: Payload, userId: string | number, moduleId: string | number): Promise<AnyDoc | null> {
   const res = await payload.find({
     collection: 'certificates',
-    where: { and: [{ user: { equals: userId } }, { revoked: { not_equals: true } }, { validUntil: { greater_than: new Date().toISOString() } }] },
+    where: {
+      and: [
+        { user: { equals: userId } },
+        { module: { equals: moduleId } },
+        { revoked: { not_equals: true } },
+        { validUntil: { greater_than: new Date().toISOString() } },
+      ],
+    },
     sort: '-issuedAt',
     limit: 1,
     depth: 0,
@@ -103,10 +114,10 @@ export async function activeCertificate(payload: Payload, userId: string | numbe
   return (res.docs[0] as AnyDoc) || null
 }
 
-export async function latestCertificate(payload: Payload, userId: string | number): Promise<AnyDoc | null> {
+export async function latestCertificate(payload: Payload, userId: string | number, moduleId: string | number): Promise<AnyDoc | null> {
   const res = await payload.find({
     collection: 'certificates',
-    where: { user: { equals: userId } },
+    where: { and: [{ user: { equals: userId } }, { module: { equals: moduleId } }] },
     sort: '-issuedAt',
     limit: 1,
     depth: 0,
@@ -119,10 +130,15 @@ export async function latestCertificate(payload: Payload, userId: string | numbe
  * Vydá osvedčenie za úspešný test. Ak má používateľ platné osvedčenie, vráti ho (nové nevznikne).
  * Ak už za tento test osvedčenie existuje (aj zrušené), nové nevydá.
  */
-export async function issueCertificate(payload: Payload, user: AnyDoc, result: AnyDoc): Promise<AnyDoc | null> {
+export async function issueCertificate(
+  payload: Payload,
+  user: AnyDoc,
+  result: AnyDoc,
+  mod: { id: string; courseTitle: string },
+): Promise<AnyDoc | null> {
   if (!result?.passed) return null
 
-  const active = await activeCertificate(payload, user.id)
+  const active = await activeCertificate(payload, user.id, mod.id)
   if (active) return active
 
   const forResult = await payload.find({
@@ -139,10 +155,15 @@ export async function issueCertificate(payload: Payload, user: AnyDoc, result: A
   if (validUntil.getTime() <= Date.now()) return null // starý test – osvedčenie by už neplatilo
 
   const day = dayKey(issuedAt)
-  const topics = await payload.count({ collection: 'topics', where: { published: { equals: true } } })
+  const topics = await payload.count({
+    collection: 'topics',
+    where: { and: [{ published: { equals: true } }, { module: { equals: mod.id } }] },
+  })
   const ou = String(user.department || '')
   const data = {
     user: user.id,
+    module: Number(mod.id),
+    courseTitle: mod.courseTitle,
     name: String(user.name || user.email || ''),
     email: String(user.email || '').toLowerCase(),
     departmentOu: ou,
@@ -170,15 +191,21 @@ export async function issueCertificate(payload: Payload, user: AnyDoc, result: A
 }
 
 /** Doplní osvedčenie za najnovší úspešný test (napr. testy spred zavedenia osvedčení). */
-export async function ensureCertificate(payload: Payload, user: AnyDoc, tests: AnyDoc[]): Promise<AnyDoc | null> {
-  const active = await activeCertificate(payload, user.id)
+export async function ensureCertificate(
+  payload: Payload,
+  user: AnyDoc,
+  tests: AnyDoc[],
+  mod: { id: string; courseTitle: string },
+): Promise<AnyDoc | null> {
+  const active = await activeCertificate(payload, user.id, mod.id)
   if (active) return active
-  const lastPassed = tests.filter((t) => t.passed).sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)))[0]
+  const modId = (t: AnyDoc) => String(t.module && typeof t.module === 'object' ? t.module.id : (t.module ?? ''))
+  const lastPassed = tests.filter((t) => t.passed && modId(t) === String(mod.id)).sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)))[0]
   if (lastPassed) {
-    const issued = await issueCertificate(payload, user, lastPassed)
+    const issued = await issueCertificate(payload, user, lastPassed, mod)
     if (issued) return issued
   }
-  return latestCertificate(payload, user.id) // vypršané/zrušené – na zobrazenie stavu
+  return latestCertificate(payload, user.id, mod.id) // vypršané/zrušené – na zobrazenie stavu
 }
 
 // ───────── ukážky (stránka /demo) – nič sa neukladá, číslo končí na -DEMO
@@ -197,8 +224,11 @@ export function demoCertificate(o: { name: string; department: string; percent: 
   }
 }
 
-export function demoVerifyUrl(base: string, d: { number: string; name: string; department: string; issuedAt: string }) {
-  const q = new URLSearchParams({ t: certVerifyToken(d.number), n: d.name, o: d.department, d: d.issuedAt.slice(0, 10) })
+export function demoVerifyUrl(
+  base: string,
+  d: { number: string; name: string; department: string; issuedAt: string; courseTitle?: string },
+) {
+  const q = new URLSearchParams({ t: certVerifyToken(d.number), n: d.name, o: d.department, d: d.issuedAt.slice(0, 10), k: d.courseTitle || '' })
   return `${base}/overenie/${encodeURIComponent(d.number)}?${q.toString()}`
 }
 

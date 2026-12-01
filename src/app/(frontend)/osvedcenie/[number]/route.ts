@@ -40,7 +40,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
     number: c.number,
     name: c.name,
     department: c.departmentName || '',
-    courseTitle: COURSE_TITLE,
+    courseTitle: c.courseTitle || COURSE_TITLE,
     topicCount: c.topicCount || 0,
     questionCount: c.questionCount || 0,
     percent: c.percent || 0,

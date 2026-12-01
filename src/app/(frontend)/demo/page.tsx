@@ -6,6 +6,7 @@ import React from 'react'
 import config from '@/payload.config'
 import { isAdminUser } from '@/access'
 import { appBaseUrl, demoCertificate, demoVerifyUrl } from '@/certificates'
+import { moduleStates } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Demo · Školenie o kyberbezpečnosti' }
@@ -34,6 +35,7 @@ export default async function DemoPage() {
   }
   const name = String(u.name || u.email || '')
   const base = appBaseUrl(h)
+  const mods = (await moduleStates(payload, null)).filter((m) => m.total > 0)
   const validLink = demoVerifyUrl(base, demoCertificate({ name, department: dept, percent: 88, expired: false }))
   const expiredLink = demoVerifyUrl(base, demoCertificate({ name, department: dept, percent: 88, expired: true }))
 
@@ -56,15 +58,31 @@ export default async function DemoPage() {
               Skutočný test s náhodnými otázkami a vyhodnotením. Výsledok sa neuloží a namiesto osvedčenia dostanete
               ukážkové PDF.
             </p>
-            <Link className="rep-btn rep-btn--primary" href="/demo/test">
-              Spustiť ukážkový test
-            </Link>
+            <div className="demo-actions">
+              {mods.map((m) => (
+                <Link key={m.id} className="rep-btn rep-btn--primary" href={`/demo/test?modul=${m.slug}`}>
+                  {mods.length > 1 ? m.title : 'Spustiť ukážkový test'}
+                </Link>
+              ))}
+            </div>
           </section>
 
           <section className="demo-card">
             <h2 className="demo-card__title">Ukážkové osvedčenie (PDF)</h2>
             <p className="demo-card__text">Vygeneruje PDF s vodoznakom UKÁŽKA a číslom končiacim na -DEMO.</p>
             <form className="demo-form" action="/demo/osvedcenie" method="get" target="_blank">
+              {mods.length > 1 && (
+                <label>
+                  <span>Modul</span>
+                  <select name="modul" defaultValue={mods[0].slug}>
+                    {mods.map((m) => (
+                      <option key={m.id} value={m.slug}>
+                        {m.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 <span>Meno</span>
                 <input name="meno" defaultValue={name} />

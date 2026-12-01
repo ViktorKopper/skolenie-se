@@ -65,7 +65,31 @@ const doc = (nodes: unknown[]) => ({
 const items = (arr: string[]) => arr.map((text) => ({ text }))
 const flags = (arr: [string, string][]) => arr.map(([title, text]) => ({ title, text }))
 
+// Moduly školenia (poradie = poradie na úvodnej stránke)
+export type SeedModule = {
+  slug: string
+  title: string
+  order: number
+  icon: string
+  description: string
+  courseTitle: string
+  required: boolean
+}
+
+export const seedModules: SeedModule[] = [
+  {
+    slug: 'socialne-inzinierstvo',
+    title: 'Sociálne inžinierstvo',
+    order: 1,
+    icon: 'mask',
+    description: 'Phishing, vishing, quishing, pretexting a ďalšie triky, ktorými útočníci zneužívajú dôveru.',
+    courseTitle: 'Školenie o kyberbezpečnosti – sociálne inžinierstvo',
+    required: true,
+  },
+]
+
 export type SeedTopic = {
+  module?: string // slug modulu, predvolene prvý modul
   slug: string
   title: string
   summary: string

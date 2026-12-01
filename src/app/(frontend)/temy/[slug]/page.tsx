@@ -5,6 +5,7 @@ import React from 'react'
 import { notFound } from 'next/navigation'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import config from '@/payload.config'
+import { listModules, moduleIdOf } from '@/modules'
 import TopicQuiz, { type MiniQuestion } from '../../TopicQuiz'
 import DoneBadge from '../../DoneBadge'
 
@@ -19,7 +20,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: await headers() })
 
-  const [{ docs }, all] = await Promise.all([
+  const [{ docs }, all, mods] = await Promise.all([
     payload.find({
       collection: 'topics',
       where: { and: [{ slug: { equals: slug } }, { published: { equals: true } }] },
@@ -33,6 +34,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
       limit: 100,
       depth: 0,
     }),
+    listModules(payload),
   ])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,7 +61,12 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
     explanation: q.explanation || '',
   }))
 
-  const list = all.docs
+  // poradie a navigácia v rámci modulu témy
+  const modId = moduleIdOf(topic) || mods[0]?.id
+  const mod = mods.find((m) => m.id === modId) || mods[0]
+  const modNo = mod ? mods.indexOf(mod) + 1 : 1
+  const list = all.docs.filter((t) => (moduleIdOf(t) || mods[0]?.id) === modId)
+  const testHref = mod ? `/kviz?modul=${mod.slug}` : '/kviz'
   const idx = list.findIndex((t) => t.slug === slug)
   const prev = idx > 0 ? list[idx - 1] : null
   const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null
@@ -79,7 +86,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
       <section className="app-hero">
         <div className="govuk-width-container">
           <p className="app-hero__meta">
-            Téma {idx + 1} z {list.length}
+            {mod ? `Modul ${modNo}: ${mod.title} · ` : ''}Téma {idx + 1} z {list.length}
             {topic.readingMinutes ? ` · ${topic.readingMinutes} min čítania` : ''}
             <DoneBadge slug={slug} light />
           </p>
@@ -89,8 +96,8 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
       </section>
 
       <div className="govuk-width-container govuk-main-wrapper">
-        <Link className="govuk-back-link" href="/temy">
-          Späť na témy
+        <Link className="govuk-back-link" href={mod ? `/temy#modul-${mod.slug}` : '/temy'}>
+          Späť na témy{mod ? ` modulu ${mod.title}` : ''}
         </Link>
 
         <div className="app-lesson">
@@ -175,6 +182,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
             questions={miniQuestions}
             next={next ? { slug: next.slug, title: next.title } : null}
             loggedIn={Boolean(user)}
+            testHref={testHref}
           />
 
           {related.length > 0 && (
@@ -207,9 +215,9 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
                 <span className="app-pager__title">{next.title}</span>
               </Link>
             ) : (
-              <Link href="/kviz" className="app-pager__link app-pager__link--next">
+              <Link href={testHref} className="app-pager__link app-pager__link--next">
                 <span className="app-pager__dir">Hotovo →</span>
-                <span className="app-pager__title">Otestujte sa v kvíze</span>
+                <span className="app-pager__title">Záverečný test modulu</span>
               </Link>
             )}
           </nav>

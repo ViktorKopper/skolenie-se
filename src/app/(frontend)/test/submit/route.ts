@@ -5,6 +5,7 @@ import { loadBank, type BankQ } from '@/quiz-bank'
 import { certPdfPath, issueCertificate, VALID_MONTHS } from '@/certificates'
 import { isAdminUser } from '@/access'
 import { TEST_LOCKED_MSG, topicProgress } from '@/user-progress'
+import { moduleBySlug } from '@/modules'
 import {
   POINTS,
   TEST_PASS_PCT,
@@ -20,7 +21,7 @@ export const dynamic = 'force-dynamic'
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status })
 const INVALID = 'Neplatný test – spustite ho, prosím, znova.'
 
-// POST /test/submit { answers: [{ id, selected: number[] }] } – len prihlásený používateľ
+// POST /test/submit { modul, answers: [{ id, selected: number[] }] } – len prihlásený používateľ
 // Overí štruktúru testu, vyhodnotí ho na serveri a uloží výsledok.
 export async function POST(req: Request) {
   const payload = await getPayload({ config: await config })
@@ -31,18 +32,20 @@ export async function POST(req: Request) {
   const email = String(u.email || '').toLowerCase()
   const name = String(u.name || email)
 
-  let body: { answers?: unknown; demo?: unknown }
+  let body: { answers?: unknown; demo?: unknown; modul?: unknown }
   try {
     body = await req.json()
   } catch {
     return bad('Neplatná požiadavka.')
   }
 
-  if (!(body.demo === true && isAdminUser(u)) && !(await topicProgress(payload, u)).complete) {
+  const mod = await moduleBySlug(payload, typeof body.modul === 'string' ? body.modul : null)
+  if (!mod) return bad('Neznámy modul.', 404)
+  if (!(body.demo === true && isAdminUser(u)) && !(await topicProgress(payload, u, mod.id)).complete) {
     return bad(TEST_LOCKED_MSG, 403)
   }
 
-  const bank = await loadBank(payload)
+  const bank = await loadBank(payload, mod.id)
   const topicCount = bank.topics.length
   const answers = Array.isArray(body.answers) ? body.answers : null
   if (!topicCount || !answers || answers.length !== topicCount * 2) return bad(INVALID)
@@ -94,7 +97,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       resultId: 'demo',
-      certificate: passed ? { number: 'UKÁŽKA', url: `/demo/osvedcenie?vysledok=${percent}`, validUntil: until.toISOString() } : null,
+      certificate: passed ? { number: 'UKÁŽKA', url: `/demo/osvedcenie?vysledok=${percent}&modul=${encodeURIComponent(mod.slug)}`, validUntil: until.toISOString() } : null,
       score,
       maxScore,
       percent,
@@ -115,6 +118,7 @@ export async function POST(req: Request) {
     collection: 'test-results',
     data: {
       user: u.id,
+      module: Number(mod.id),
       name,
       email,
       score,
@@ -139,7 +143,7 @@ export async function POST(req: Request) {
   let certificate: { number: string; url: string; validUntil: string } | null = null
   if (passed) {
     try {
-      const c = await issueCertificate(payload, u, saved)
+      const c = await issueCertificate(payload, u, saved, mod)
       if (c) certificate = { number: c.number, url: certPdfPath(c.number), validUntil: c.validUntil }
     } catch (e) {
       payload.logger.error({ err: e }, 'Vydanie osvedčenia zlyhalo')

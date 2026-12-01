@@ -6,8 +6,8 @@ export const Topics: CollectionConfig = {
   labels: { singular: 'Téma', plural: 'Témy' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', 'order', 'readingMinutes', 'published'],
-    description: 'Vzdelávacie témy o social engineeringu.',
+    defaultColumns: ['title', 'module', 'slug', 'order', 'published'],
+    description: 'Vzdelávacie témy. Každá patrí do jedného modulu.',
   },
   access: {
     read: () => true,
@@ -17,6 +17,14 @@ export const Topics: CollectionConfig = {
   },
   fields: [
     { name: 'title', type: 'text', required: true, label: 'Názov' },
+    {
+      name: 'module',
+      type: 'relationship',
+      relationTo: 'modules',
+      index: true,
+      label: 'Modul',
+      admin: { description: 'Téma bez modulu sa zaradí do prvého modulu.' },
+    },
     {
       name: 'slug',
       type: 'text',

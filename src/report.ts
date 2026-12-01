@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import type { Difficulty } from './quiz-shared'
 import { certStatus, isActiveCert, VALID_MONTHS, type CertStatus } from './certificates'
+import { listModules, type ModuleInfo } from './modules'
 
 // Agregácia pre prehľad (/sprava a /sprava/export). Len server.
 // Zoznam ľudí = aktívni používatelia z AD + ktokoľvek, kto má záznam (napr. starší test bez účtu).
@@ -19,9 +20,12 @@ export type PersonRow = {
   lastLogin: string | null
   complete: boolean
   started: boolean
-  certNumber: string | null
+  certNumber: string | null // len pri zvolenom module
   certValidUntil: string | null
   certStatus: CertStatus | null
+  certStates: CertStatus[] // stavy osvedčení vo všetkých moduloch v rozsahu
+  modulesDone: number
+  modulesTotal: number
 }
 
 export type TopicStat = { slug: string; title: string; done: number }
@@ -40,7 +44,10 @@ type AnyDoc = Record<string, any> // eslint-disable-line @typescript-eslint/no-e
 const latest = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b)
 const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as AnyDoc).id) : v == null ? '' : String(v))
 
-export async function buildReport(payload: Payload, scope: { department?: string } = {}) {
+// scope.module = slug modulu (bez neho = všetky povinné moduly spolu)
+export async function buildReport(payload: Payload, scope: { department?: string; module?: string } = {}) {
+  const modules = await listModules(payload)
+  const modSel: ModuleInfo | null = scope.module ? modules.find((m) => m.slug === scope.module) || null : null
   const [topicsRes, compRes, testRes, qRes, usersRes, depRes, certRes] = await Promise.all([
     payload.find({ collection: 'topics', where: { published: { equals: true } }, pagination: false, depth: 0, sort: 'order' }),
     payload.find({ collection: 'completions', pagination: false, depth: 0 }),
@@ -51,13 +58,21 @@ export async function buildReport(payload: Payload, scope: { department?: string
     payload.find({ collection: 'certificates', pagination: false, depth: 0, overrideAccess: true, sort: '-issuedAt' }),
   ])
 
-  const topics = topicsRes.docs
+  const fallbackMod = modules[0]?.id || ''
+  const modOf = (doc: AnyDoc) => idOf(doc.module) || fallbackMod
+  const modIds = new Set(modules.map((m) => m.id))
+  // témy v rozsahu: zvolený modul, inak všetky publikované moduly
+  const topics = (topicsRes.docs as AnyDoc[]).filter((t) => (modSel ? modOf(t) === modSel.id : modIds.has(modOf(t))))
+  const topicMod = new Map(topics.map((t) => [String(t.id), modOf(t)]))
+  const reqMods = modSel ? [modSel] : modules.filter((m) => m.required)
+  const topicsPerMod = new Map<string, number>()
+  for (const t of topics) topicsPerMod.set(modOf(t), (topicsPerMod.get(modOf(t)) || 0) + 1)
   const topicIds = new Set(topics.map((t) => String(t.id)))
   const titleById = new Map(topics.map((t) => [String(t.id), t.title]))
   const depName = new Map((depRes.docs as AnyDoc[]).map((d) => [d.ou as string, (d.name as string) || (d.ou as string)]))
   const emailByUserId = new Map<string, string>()
 
-  type P = PersonRow & { topicSet: Set<string>; tests: AnyDoc[]; cert: AnyDoc | null }
+  type P = PersonRow & { topicSet: Set<string>; tests: AnyDoc[]; certs: Map<string, AnyDoc> }
   const people = new Map<string, P>()
   const person = (email: string, init: Partial<PersonRow> = {}) => {
     const key = email.toLowerCase()
@@ -80,9 +95,12 @@ export async function buildReport(payload: Payload, scope: { department?: string
         certNumber: null,
         certValidUntil: null,
         certStatus: null,
+        certStates: [],
+        modulesDone: 0,
+        modulesTotal: 0,
         topicSet: new Set(),
         tests: [],
-        cert: null,
+        certs: new Map(),
         ...init,
       }
       people.set(key, p)
@@ -115,7 +133,7 @@ export async function buildReport(payload: Payload, scope: { department?: string
 
   for (const r of testRes.docs as AnyDoc[]) {
     const email = ownerEmail(r)
-    if (!email) continue
+    if (!email || (modSel ? modOf(r) !== modSel.id : !modIds.has(modOf(r)))) continue
     const p = person(email, { name: r.name || '' })
     p.tests.push(r)
     p.attempts++
@@ -124,12 +142,14 @@ export async function buildReport(payload: Payload, scope: { department?: string
     p.lastActivity = latest(p.lastActivity, r.completedAt)
   }
 
-  // osvedčenia – na osobu platné (ak je), inak najnovšie
+  // osvedčenia – na osobu a modul platné (ak je), inak najnovšie
   for (const c of certRes.docs as AnyDoc[]) {
     const email = ownerEmail(c)
-    if (!email || !people.has(email)) continue
+    const mid = modOf(c)
+    if (!email || !people.has(email) || (modSel ? mid !== modSel.id : !modIds.has(mid))) continue
     const p = people.get(email)!
-    if (!p.cert || (!isActiveCert(p.cert) && isActiveCert(c))) p.cert = c
+    const cur = p.certs.get(mid)
+    if (!cur || (!isActiveCert(cur) && isActiveCert(c))) p.certs.set(mid, c)
   }
 
   // rozsah (vedúci vidí len svoj odbor)
@@ -142,15 +162,26 @@ export async function buildReport(payload: Payload, scope: { department?: string
   for (const p of all) {
     p.topicsDone = p.topicSet.size
     p.departmentName = p.department ? depName.get(p.department) || p.department : 'Nezaradení'
-    if (p.cert) {
-      p.certNumber = p.cert.number
-      p.certValidUntil = p.cert.validUntil
-      p.certStatus = certStatus(p.cert)
+    p.certStates = [...p.certs.values()].map((c) => certStatus(c))
+    if (modSel) {
+      const c = p.certs.get(modSel.id)
+      if (c) {
+        p.certNumber = c.number
+        p.certValidUntil = c.validUntil
+        p.certStatus = certStatus(c)
+      }
     }
-    // splnené = všetky témy + platné osvedčenie (alebo úspešný test za posledných 12 mesiacov, ak osvedčenie ešte nevzniklo)
-    const recentPass = p.tests.some((t) => t.passed && String(t.completedAt) >= validFromIso)
-    const certOk = p.cert ? isActiveCert(p.cert) : recentPass
-    p.complete = topics.length > 0 && p.topicsDone === topics.length && certOk
+    // modul splnený = všetky jeho témy + platné osvedčenie (alebo úspešný test za posledných 12 mesiacov, ak osvedčenie ešte nevzniklo)
+    const doneInMod = new Map<string, number>()
+    for (const tid of p.topicSet) doneInMod.set(topicMod.get(tid) || '', (doneInMod.get(topicMod.get(tid) || '') || 0) + 1)
+    p.modulesTotal = reqMods.length
+    p.modulesDone = reqMods.filter((m) => {
+      const total = topicsPerMod.get(m.id) || 0
+      if (!total || (doneInMod.get(m.id) || 0) < total) return false
+      const c = p.certs.get(m.id)
+      return c ? isActiveCert(c) : p.tests.some((t) => t.passed && modOf(t) === m.id && String(t.completedAt) >= validFromIso)
+    }).length
+    p.complete = reqMods.length > 0 && p.modulesDone === reqMods.length
     p.started = p.topicsDone > 0 || p.attempts > 0
   }
 
@@ -203,11 +234,13 @@ export async function buildReport(payload: Payload, scope: { department?: string
     .slice(0, 10)
 
   const rows: PersonRow[] = all
-    .map(({ topicSet: _t, tests: _r, cert: _c, ...p }) => p)
+    .map(({ topicSet: _t, tests: _r, certs: _c, ...p }) => p)
     .sort((a, b) => a.departmentName.localeCompare(b.departmentName, 'sk') || (a.name || a.email).localeCompare(b.name || b.email, 'sk'))
 
   return {
     generatedAt: new Date().toISOString(),
+    modules,
+    module: modSel,
     topicCount: topics.length,
     scopeName: scope.department === undefined ? null : depName.get(scope.department) || scope.department || 'Nezaradení',
     people: rows,
@@ -219,8 +252,8 @@ export async function buildReport(payload: Payload, scope: { department?: string
       complete: rows.filter((r) => r.complete).length,
       passed: rows.filter((r) => r.passed).length,
       notStarted: rows.filter((r) => !r.started).length,
-      expiring: rows.filter((r) => r.certStatus === 'expiring').length,
-      expired: rows.filter((r) => r.certStatus === 'expired').length,
+      expiring: rows.filter((r) => r.certStates.includes('expiring')).length,
+      expired: rows.filter((r) => r.certStates.includes('expired')).length,
       attempts,
       passedAttempts,
     },

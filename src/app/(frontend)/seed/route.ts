@@ -1,7 +1,7 @@
 import { getPayload } from 'payload'
 import { NextResponse } from 'next/server'
 import config from '@/payload.config'
-import { topics } from '@/seed-data'
+import { seedModules, topics } from '@/seed-data'
 import { questions } from '@/seed-questions'
 import { isAdminUser } from '@/access'
 
@@ -36,10 +36,24 @@ export async function GET(req: Request) {
   }
 
   try {
+    // 0) moduly – vytvoriť alebo aktualizovať podľa slugu
+    const modIdBySlug: Record<string, string | number> = {}
+    for (const m of seedModules) {
+      const found = await payload.find({ collection: 'modules', where: { slug: { equals: m.slug } }, limit: 1, depth: 0 })
+      const doc = found.docs[0]
+        ? await payload.update({ collection: 'modules', id: found.docs[0].id, data: { ...m, published: true } as never })
+        : await payload.create({ collection: 'modules', data: { ...m, published: true } as never })
+      modIdBySlug[m.slug] = doc.id
+      log.push(`modul: ${m.slug}`)
+    }
+
     // 1) témy – vytvoriť alebo aktualizovať (bez súvisiacich)
     const idBySlug: Record<string, string | number> = {}
     for (const t of topics) {
-      const { related: _related, ...data } = t
+      const { related: _related, module: modSlug, ...rest } = t
+      const moduleId = modIdBySlug[modSlug || seedModules[0].slug]
+      if (!moduleId) throw new Error(`Téma ${t.slug} odkazuje na neznámy modul: ${modSlug}`)
+      const data = { ...rest, module: moduleId }
       const found = await payload.find({
         collection: 'topics',
         where: { slug: { equals: t.slug } },

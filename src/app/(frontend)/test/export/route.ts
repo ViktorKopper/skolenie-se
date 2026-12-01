@@ -1,6 +1,7 @@
 import { getPayload } from 'payload'
 import config from '@/payload.config'
 import { isAdminUser } from '@/access'
+import { listModules, moduleIdOf } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,7 @@ export async function GET(req: Request) {
     })
   }
 
+  const modTitle = new Map((await listModules(payload, { includeUnpublished: true })).map((m) => [m.id, m.title]))
   const results = await payload.find({
     collection: 'test-results',
     pagination: false,
@@ -29,12 +31,13 @@ export async function GET(req: Request) {
   }
 
   const rows: unknown[][] = [
-    ['Meno', 'E-mail', 'Výsledok', 'Úspešnosť (%)', 'Body', 'Max. bodov', 'Správne otázky', 'Dokončené'],
+    ['Meno', 'E-mail', 'Modul', 'Výsledok', 'Úspešnosť (%)', 'Body', 'Max. bodov', 'Správne otázky', 'Dokončené'],
   ]
   for (const r of results.docs) {
     rows.push([
       r.name ?? '',
       r.email,
+      modTitle.get(moduleIdOf(r)) || '',
       r.passed ? 'Úspešný' : 'Neúspešný',
       r.percent,
       r.score,

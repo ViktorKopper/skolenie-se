@@ -1,7 +1,8 @@
 import { getPayload } from 'payload'
 import config from '@/payload.config'
 import { isAdminUser } from '@/access'
-import { appBaseUrl, COURSE_TITLE, demoCertificate, demoVerifyUrl } from '@/certificates'
+import { appBaseUrl, demoCertificate, demoVerifyUrl } from '@/certificates'
+import { listModules } from '@/modules'
 import { renderCertificatePdf } from '@/certificate-pdf'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,7 @@ export const runtime = 'nodejs'
 
 type AnyDoc = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 
-// GET /demo/osvedcenie?meno=&odbor=&vysledok=&stav=platne|vyprsane – ukážkové PDF s vodoznakom, len admin.
+// GET /demo/osvedcenie?modul=&meno=&odbor=&vysledok=&stav=platne|vyprsane – ukážkové PDF s vodoznakom, len admin.
 // Nič sa neukladá a číslo končí na -DEMO.
 export async function GET(req: Request) {
   const payload = await getPayload({ config: await config })
@@ -36,12 +37,19 @@ export async function GET(req: Request) {
     expired: q.get('stav') === 'vyprsane',
   })
 
+  const mods = await listModules(payload)
+  const mod = mods.find((m) => m.slug === q.get('modul')) || mods[0]
+  const topicCount = mod
+    ? (await payload.count({ collection: 'topics', where: { and: [{ published: { equals: true } }, { module: { equals: mod.id } }] } })).totalDocs
+    : 0
+  const courseTitle = mod?.courseTitle || 'Školenie o kyberbezpečnosti'
+
   const pdf = await renderCertificatePdf({
     ...demo,
-    courseTitle: COURSE_TITLE,
-    topicCount: await payload.count({ collection: 'topics', where: { published: { equals: true } } }).then((r) => r.totalDocs || 10),
-    questionCount: 20,
-    verifyUrl: demoVerifyUrl(appBaseUrl(req.headers), demo),
+    courseTitle,
+    topicCount,
+    questionCount: topicCount * 2,
+    verifyUrl: demoVerifyUrl(appBaseUrl(req.headers), { ...demo, courseTitle }),
     demo: true,
   })
 

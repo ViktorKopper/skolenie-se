@@ -16,11 +16,14 @@ export type BankQ = {
 
 export type BankTopic = { id: string; title: string; byDiff: Record<Difficulty, BankQ[]> }
 
-export async function loadBank(payload: Payload) {
+// moduleId = len témy daného modulu (záverečný test je za každý modul zvlášť)
+export async function loadBank(payload: Payload, moduleId?: string | number) {
   const [topics, qs] = await Promise.all([
     payload.find({
       collection: 'topics',
-      where: { published: { equals: true } },
+      where: moduleId
+        ? { and: [{ published: { equals: true } }, { module: { equals: moduleId } }] }
+        : { published: { equals: true } },
       pagination: false,
       depth: 0,
       sort: 'order',

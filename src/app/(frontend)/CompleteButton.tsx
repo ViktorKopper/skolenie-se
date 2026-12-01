@@ -8,9 +8,10 @@ type Props = {
   slug: string
   next?: { slug: string; title: string } | null
   answers?: Record<string, number[]> // odpovede z úspešného mini-kvízu → zapíšu sa automaticky
+  testHref?: string // záverečný test modulu (po poslednej téme)
 }
 
-export default function CompleteButton({ slug, next, answers }: Props) {
+export default function CompleteButton({ slug, next, answers, testHref = '/kviz' }: Props) {
   const { done, ready } = useProgress()
   const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle')
   const [error, setError] = useState('')
@@ -59,8 +60,8 @@ export default function CompleteButton({ slug, next, answers }: Props) {
             Ďalšia téma: {next.title}
           </Link>
         ) : (
-          <Link className="govuk-button govuk-button--start app-complete__btn" href="/kviz">
-            Pokračovať na záverečný test
+          <Link className="govuk-button govuk-button--start app-complete__btn" href={testHref}>
+            Pokračovať na záverečný test modulu
           </Link>
         )}
       </div>

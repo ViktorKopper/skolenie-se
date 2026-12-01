@@ -16,6 +16,7 @@ import {
   type CertStatus,
   type VerifyResult,
 } from '@/certificates'
+import { listModules, moduleIdOf, type ModuleInfo } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Osvedčenia · Školenie o kyberbezpečnosti' }
@@ -49,7 +50,7 @@ function shortUa(ua: string) {
 export default async function CertificatesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; stav?: string; q?: string; vysledok?: string; strana?: string }>
+  searchParams: Promise<{ tab?: string; stav?: string; q?: string; vysledok?: string; strana?: string; modul?: string }>
 }) {
   const payload = await getPayload({ config: await config })
   const h = await headers()
@@ -77,6 +78,7 @@ export default async function CertificatesPage({
   }
 
   // ───────── dáta
+  const mods = await listModules(payload)
   const [certRes, verRes] = await Promise.all([
     payload.find({ collection: 'certificates', pagination: false, depth: 0, sort: '-issuedAt', overrideAccess: true }),
     payload.find({
@@ -164,7 +166,7 @@ export default async function CertificatesPage({
         </form>
 
         {tab === 'osvedcenia'
-          ? await CertificatesTab({ withStatus, verCount, sp, q, base, link })
+          ? await CertificatesTab({ withStatus, verCount, sp, q, base, link, mods })
           : await VerificationsTab({ payload, sp, q, link })}
       </div>
     </>
@@ -179,32 +181,59 @@ async function CertificatesTab({
   q,
   base,
   link,
+  mods,
 }: {
+  mods: ModuleInfo[]
   withStatus: (AnyDoc & { status: CertStatus })[]
   verCount: Map<string, { n: number; last: string }>
-  sp: { stav?: string }
+  sp: { stav?: string; modul?: string }
   q: string
   base: string
   link: (n: Record<string, string>) => string
 }) {
   const filter: StatusFilter = sp.stav && sp.stav in STATUS_FILTERS ? (sp.stav as StatusFilter) : 'vsetky'
   const needle = q.toLowerCase()
+  const modSel = mods.find((m) => m.slug === sp.modul) || null
+  const modTitle = new Map(mods.map((m) => [m.id, m.title]))
   const rows = withStatus.filter(
     (c) =>
       (filter === 'vsetky' || c.status === FILTER_STATUS[filter]) &&
+      (!modSel || moduleIdOf(c) === modSel.id) &&
       (!needle || [c.number, c.name, c.email, c.departmentName].some((v) => String(v || '').toLowerCase().includes(needle))),
   )
 
   return (
     <>
       <div className="cert-toolbar">
-        <nav className="rep-filter" aria-label="Filter podľa stavu">
-          {(Object.keys(STATUS_FILTERS) as StatusFilter[]).map((k) => (
-            <Link key={k} href={link({ stav: k })} className={`rep-filter__item${filter === k ? ' rep-filter__item--active' : ''}`}>
-              {STATUS_FILTERS[k]}
-            </Link>
-          ))}
-        </nav>
+        <div>
+          <nav className="rep-filter" aria-label="Filter podľa stavu">
+            {(Object.keys(STATUS_FILTERS) as StatusFilter[]).map((k) => (
+              <Link
+                key={k}
+                href={link({ stav: k, ...(modSel ? { modul: modSel.slug } : {}) })}
+                className={`rep-filter__item${filter === k ? ' rep-filter__item--active' : ''}`}
+              >
+                {STATUS_FILTERS[k]}
+              </Link>
+            ))}
+          </nav>
+          {mods.length > 1 && (
+            <nav className="rep-filter" aria-label="Filter podľa modulu">
+              <Link href={link({ stav: filter })} className={`rep-filter__item${!modSel ? ' rep-filter__item--active' : ''}`}>
+                Všetky moduly
+              </Link>
+              {mods.map((m) => (
+                <Link
+                  key={m.id}
+                  href={link({ stav: filter, modul: m.slug })}
+                  className={`rep-filter__item${modSel?.id === m.id ? ' rep-filter__item--active' : ''}`}
+                >
+                  {m.title}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </div>
         <a className="rep-btn" href="/osvedcenia/export">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -224,6 +253,7 @@ async function CertificatesTab({
               <tr>
                 <th>Číslo</th>
                 <th>Meno</th>
+                <th>Modul</th>
                 <th>Odbor</th>
                 <th>Výsledok</th>
                 <th>Vydané</th>
@@ -243,10 +273,11 @@ async function CertificatesTab({
                       {c.name}
                       <span className="rep-table__sub">{c.email}</span>
                     </td>
+                    <td>{modTitle.get(moduleIdOf(c)) || '–'}</td>
                     <td>{c.departmentName || '–'}</td>
                     <td>{c.percent} %</td>
-                    <td>{fmtSkDate(c.issuedAt)}</td>
-                    <td>{fmtSkDate(c.validUntil)}</td>
+                    <td className="nowrap">{fmtSkDate(c.issuedAt)}</td>
+                    <td className="nowrap">{fmtSkDate(c.validUntil)}</td>
                     <td>
                       <span className={`rep-badge ${BADGE[c.status]}`}>{CERT_STATUS_LABEL[c.status]}</span>
                     </td>

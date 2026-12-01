@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    modules: Module;
     topics: Topic;
     questions: Question;
     completions: Completion;
@@ -85,6 +86,7 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    modules: ModulesSelect<false> | ModulesSelect<true>;
     topics: TopicsSelect<false> | TopicsSelect<true>;
     questions: QuestionsSelect<false> | QuestionsSelect<true>;
     completions: CompletionsSelect<false> | CompletionsSelect<true>;
@@ -192,7 +194,35 @@ export interface Media {
   focalY?: number | null;
 }
 /**
- * Vzdelávacie témy o social engineeringu.
+ * Moduly školenia. Témy sa k modulu priraďujú v detaile témy.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "modules".
+ */
+export interface Module {
+  id: number;
+  /**
+   * Napr. „Sociálne inžinierstvo“.
+   */
+  title: string;
+  slug: string;
+  order?: number | null;
+  icon?: ('mask' | 'shield' | 'key' | 'laptop' | 'cloud' | 'alert' | 'book') | null;
+  required?: boolean | null;
+  published?: boolean | null;
+  /**
+   * Zobrazí sa na karte modulu na úvodnej stránke.
+   */
+  description?: string | null;
+  /**
+   * Prázdne = „Školenie o kyberbezpečnosti – <názov modulu>“.
+   */
+  courseTitle?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Vzdelávacie témy. Každá patrí do jedného modulu.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "topics".
@@ -200,6 +230,10 @@ export interface Media {
 export interface Topic {
   id: number;
   title: string;
+  /**
+   * Téma bez modulu sa zaradí do prvého modulu.
+   */
+  module?: (number | null) | Module;
   /**
    * Krátky identifikátor v URL, napr. "phishing".
    */
@@ -310,6 +344,7 @@ export interface Completion {
 export interface TestResult {
   id: number;
   user?: (number | null) | User;
+  module?: (number | null) | Module;
   name?: string | null;
   email: string;
   score: number;
@@ -346,6 +381,8 @@ export interface Certificate {
   name: string;
   email?: string | null;
   user: number | User;
+  module?: (number | null) | Module;
+  courseTitle?: string | null;
   departmentName?: string | null;
   departmentOu?: string | null;
   testResult?: (number | null) | TestResult;
@@ -422,6 +459,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'modules';
+        value: number | Module;
       } | null)
     | ({
         relationTo: 'topics';
@@ -546,10 +587,27 @@ export interface MediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "modules_select".
+ */
+export interface ModulesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  order?: T;
+  icon?: T;
+  required?: T;
+  published?: T;
+  description?: T;
+  courseTitle?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "topics_select".
  */
 export interface TopicsSelect<T extends boolean = true> {
   title?: T;
+  module?: T;
   slug?: T;
   order?: T;
   readingMinutes?: T;
@@ -628,6 +686,7 @@ export interface CompletionsSelect<T extends boolean = true> {
  */
 export interface TestResultsSelect<T extends boolean = true> {
   user?: T;
+  module?: T;
   name?: T;
   email?: T;
   score?: T;
@@ -650,6 +709,8 @@ export interface CertificatesSelect<T extends boolean = true> {
   name?: T;
   email?: T;
   user?: T;
+  module?: T;
+  courseTitle?: T;
   departmentName?: T;
   departmentOu?: T;
   testResult?: T;

@@ -9,7 +9,7 @@ export const Certificates: CollectionConfig = {
   admin: {
     useAsTitle: 'number',
     group: 'Osvedčenia',
-    defaultColumns: ['number', 'name', 'departmentName', 'percent', 'issuedAt', 'validUntil', 'revoked'],
+    defaultColumns: ['number', 'name', 'module', 'departmentName', 'issuedAt', 'validUntil', 'revoked'],
     description: 'Vydávajú sa automaticky po úspešnom záverečnom teste, platnosť 12 mesiacov. PDF: /osvedcenie/<číslo>.',
   },
   access: {
@@ -28,6 +28,13 @@ export const Certificates: CollectionConfig = {
       ],
     },
     { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true, label: 'Používateľ', admin: { readOnly: true } },
+    {
+      type: 'row',
+      fields: [
+        { name: 'module', type: 'relationship', relationTo: 'modules', index: true, label: 'Modul', admin: { readOnly: true } },
+        { name: 'courseTitle', type: 'text', label: 'Názov školenia na osvedčení', admin: { readOnly: true } },
+      ],
+    },
     {
       type: 'row',
       fields: [

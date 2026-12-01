@@ -6,7 +6,7 @@ import { CERT_STATUS_LABEL } from '@/certificates'
 
 export const dynamic = 'force-dynamic'
 
-// GET /sprava/export[?odbor=OU] – prehľad po ľuďoch (CSV pre Excel).
+// GET /sprava/export[?odbor=OU][&modul=slug] – prehľad po ľuďoch (CSV pre Excel).
 // Admin: celý úrad alebo zvolený odbor; vedúci: vždy len svoj odbor.
 export async function GET(req: Request) {
   const payload = await getPayload({ config: await config })
@@ -19,10 +19,12 @@ export async function GET(req: Request) {
     })
   }
 
-  const odbor = new URL(req.url).searchParams.get('odbor') || ''
+  const sp = new URL(req.url).searchParams
+  const odbor = sp.get('odbor') || ''
+  const modul = sp.get('modul') || undefined
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const department = admin ? odbor : String((user as any).department || '')
-  const r = await buildReport(payload, admin && !odbor ? {} : { department })
+  const r = await buildReport(payload, { ...(admin && !odbor ? {} : { department }), module: modul })
 
   const cell = (v: unknown) => {
     let s = String(v ?? '')
@@ -30,7 +32,7 @@ export async function GET(req: Request) {
     return `"${s.replace(/"/g, '""')}"`
   }
   const rows: unknown[][] = [
-    ['Meno', 'E-mail', 'Odbor', 'Prejdené témy', 'Z počtu', 'Najlepší test (%)', 'Pokusy o test', 'Test úspešný', 'Stav', 'Osvedčenie', 'Platné do', 'Stav osvedčenia', 'Posledná aktivita', 'Posledné prihlásenie'],
+    ['Meno', 'E-mail', 'Odbor', 'Prejdené témy', 'Z počtu', 'Najlepší test (%)', 'Pokusy o test', 'Test úspešný', 'Stav', 'Splnené moduly', 'Osvedčenie', 'Platné do', 'Stav osvedčenia', 'Posledná aktivita', 'Posledné prihlásenie'],
     ...r.people.map((p) => [
       p.name,
       p.email,
@@ -41,6 +43,7 @@ export async function GET(req: Request) {
       p.attempts,
       p.passed ? 'áno' : 'nie',
       p.complete ? 'Splnené' : p.started ? 'Rozpracované' : 'Nezačal/a',
+      `${p.modulesDone}/${p.modulesTotal}`,
       p.certNumber || '',
       fmtDate(p.certValidUntil),
       p.certStatus ? CERT_STATUS_LABEL[p.certStatus] : '',
@@ -54,7 +57,7 @@ export async function GET(req: Request) {
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="prehlad-skolenia-${date}.csv"`,
+      'Content-Disposition': `attachment; filename="prehlad-skolenia${r.module ? `-${r.module.slug}` : ''}-${date}.csv"`,
       'Cache-Control': 'no-store',
     },
   })

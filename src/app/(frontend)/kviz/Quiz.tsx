@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import QuestionCard from '../QuestionCard'
-import { TEST_PASS_PCT, shuffle, type Difficulty } from '@/quiz-shared'
+import { POINTS, TEST_PASS_PCT, expectedMix, shuffle, type Difficulty } from '@/quiz-shared'
 
 type TestQ = {
   id: string
@@ -35,9 +35,13 @@ type Props = {
   doneCount: number
   topicCount: number
   demo?: boolean // ukážka zo stránky /demo – výsledok sa neukladá
+  module: { slug: string; title: string }
 }
 
-export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) {
+export function FinalTest({ user, doneCount, topicCount, demo = false, module: mod }: Props) {
+  const mix = expectedMix(topicCount)
+  const questionCount = mix.easy + mix.medium + mix.hard
+  const maxPoints = mix.easy * POINTS.easy + mix.medium * POINTS.medium + mix.hard * POINTS.hard
   const [phase, setPhase] = useState<Phase>('intro')
   const [qs, setQs] = useState<TestQ[]>([])
   const [sel, setSel] = useState<Record<string, number[]>>({})
@@ -48,7 +52,7 @@ export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) 
     setError('')
     setPhase('loading')
     try {
-      const res = await fetch(demo ? '/test/start?demo=1' : '/test/start', { cache: 'no-store' })
+      const res = await fetch(`/test/start?modul=${encodeURIComponent(mod.slug)}${demo ? '&demo=1' : ''}`, { cache: 'no-store' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.ok) throw new Error(data.error || 'Test sa nepodarilo načítať.')
       setQs((data.questions as TestQ[]).map((q) => ({ ...q, options: shuffle(q.options) })))
@@ -83,7 +87,7 @@ export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) 
       const res = await fetch('/test/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers: qs.map((q) => ({ id: q.id, selected: sel[q.id] })), ...(demo ? { demo: true } : {}) }),
+        body: JSON.stringify({ modul: mod.slug, answers: qs.map((q) => ({ id: q.id, selected: sel[q.id] })), ...(demo ? { demo: true } : {}) }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.ok) throw new Error(data.error || 'Test sa nepodarilo vyhodnotiť.')
@@ -103,9 +107,10 @@ export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) 
         <h2>Ako test prebieha</h2>
         <ul className="test-rules">
           <li>
-            <strong>20 otázok</strong> – 2 z každej témy. Každý pokus má iný výber aj poradie otázok.
+            <strong>{questionCount} otázok</strong> – 2 z každej témy modulu {mod.title}. Každý pokus má iný výber aj poradie
+            otázok.
           </li>
-          <li>Body podľa obtiažnosti: ľahká 1, stredná 2, ťažká 3 (spolu 40 bodov).</li>
+          <li>Body podľa obtiažnosti: ľahká 1, stredná 2, ťažká 3 (spolu {maxPoints} bodov).</li>
           <li>
             Na úspešné absolvovanie treba aspoň <strong>{TEST_PASS_PCT} %</strong>.
           </li>
@@ -115,7 +120,7 @@ export function FinalTest({ user, doneCount, topicCount, demo = false }: Props) 
 
         {doneCount < topicCount && (
           <p className="test-note">
-            Prejdené témy: {doneCount} z {topicCount}. Odporúčame najprv prejsť všetky <Link href="/temy">témy</Link>.
+            Prejdené témy: {doneCount} z {topicCount}. Odporúčame najprv prejsť všetky <Link href={`/temy#modul-${mod.slug}`}>témy modulu</Link>.
           </p>
         )}
 

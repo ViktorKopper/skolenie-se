@@ -27,7 +27,7 @@ type Filter = keyof typeof FILTERS
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ f?: string; odbor?: string }> }) {
+export default async function ReportPage({ searchParams }: { searchParams: Promise<{ f?: string; odbor?: string; modul?: string }> }) {
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: await headers() })
   if (!user) redirect('/prihlasenie?next=/sprava')
@@ -43,12 +43,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     )
   }
 
-  const { f, odbor } = await searchParams
+  const { f, odbor, modul } = await searchParams
   const filter: Filter = f && f in FILTERS ? (f as Filter) : 'vsetci'
   // vedúci vidí vždy len svoj odbor; admin môže filtrovať podľa odboru
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const department = manager && !admin ? String((user as any).department || '') : typeof odbor === 'string' ? odbor : ''
-  const r = await buildReport(payload, department || (manager && !admin) ? { department } : {})
+  const r = await buildReport(payload, { ...(department || (manager && !admin) ? { department } : {}), module: modul || undefined })
   const k = r.kpi
 
   const people = r.people.filter((p) =>
@@ -61,13 +61,13 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           : filter === 'bez_testu'
             ? !p.passed
             : filter === 'konci'
-              ? p.certStatus === 'expiring'
+              ? p.certStates.includes('expiring')
               : filter === 'vyprsane'
-                ? p.certStatus === 'expired'
+                ? p.certStates.includes('expired')
                 : true,
   )
   const qs = (next: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(odbor && admin ? { odbor } : {}), ...next })
+    const p = new URLSearchParams({ ...(odbor && admin ? { odbor } : {}), ...(r.module ? { modul: r.module.slug } : {}), ...next })
     for (const [key, v] of [...p.entries()]) if (!v || v === 'vsetci') p.delete(key)
     const s = p.toString()
     return s ? `/sprava?${s}` : '/sprava'
@@ -89,6 +89,19 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <p className="govuk-body">
             <Link href="/sprava">← Späť na celý úrad</Link>
           </p>
+        )}
+
+        {r.modules.length > 1 && (
+          <nav className="cert-tabs" aria-label="Modul">
+            <Link href={qs({ modul: '' })} className={`cert-tabs__item${!r.module ? ' cert-tabs__item--active' : ''}`}>
+              Všetky moduly
+            </Link>
+            {r.modules.map((m) => (
+              <Link key={m.id} href={qs({ modul: m.slug })} className={`cert-tabs__item${r.module?.id === m.id ? ' cert-tabs__item--active' : ''}`}>
+                {m.title}
+              </Link>
+            ))}
+          </nav>
         )}
 
         <div className="rep-kpis">
@@ -126,7 +139,10 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         )}
 
         <div className="rep-exports">
-          <a className="rep-btn" href={department ? `/sprava/export?odbor=${encodeURIComponent(department)}` : '/sprava/export'}>
+          <a
+            className="rep-btn"
+            href={`/sprava/export?${new URLSearchParams({ ...(department ? { odbor: department } : {}), ...(r.module ? { modul: r.module.slug } : {}) }).toString()}`}
+          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
             Prehľad ľudí (CSV)
           </a>
@@ -220,7 +236,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                   <th>Najlepší test</th>
                   <th>Pokusy</th>
                   <th>Stav</th>
-                  <th>Osvedčenie</th>
+                  <th>{r.module ? 'Osvedčenie' : 'Splnené moduly'}</th>
                   <th>Posledná aktivita</th>
                 </tr>
               </thead>
@@ -245,7 +261,16 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                       </span>
                     </td>
                     <td>
-                      {p.certNumber && p.certStatus ? (
+                      {!r.module ? (
+                        <>
+                          {p.modulesDone} / {p.modulesTotal}
+                          {p.certStates.includes('expired') && (
+                            <span className="rep-table__sub">
+                              <span className="rep-badge rep-badge--fail">vypršané osvedčenie</span>
+                            </span>
+                          )}
+                        </>
+                      ) : p.certNumber && p.certStatus ? (
                         <>
                           <a href={certPdfPath(p.certNumber)}>{p.certNumber}</a>
                           <span className="rep-table__sub">

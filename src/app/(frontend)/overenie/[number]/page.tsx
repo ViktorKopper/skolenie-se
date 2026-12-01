@@ -16,10 +16,10 @@ export default async function VerifyPage({
   searchParams,
 }: {
   params: Promise<{ number: string }>
-  searchParams: Promise<{ t?: string; n?: string; o?: string; d?: string }>
+  searchParams: Promise<{ t?: string; n?: string; o?: string; d?: string; k?: string }>
 }) {
   const { number: raw } = await params
-  const { t, n, o, d } = await searchParams
+  const { t, n, o, d, k } = await searchParams
   const number = decodeURIComponent(raw)
 
   const payload = await getPayload({ config: await config })
@@ -31,7 +31,7 @@ export default async function VerifyPage({
     const issued = /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? new Date(`${d}T12:00:00Z`) : new Date()
     const until = new Date(issued)
     until.setMonth(until.getMonth() + VALID_MONTHS)
-    c = { number, name: String(n || 'Ukážkový zamestnanec'), departmentName: String(o || ''), issuedAt: issued.toISOString(), validUntil: until.toISOString() }
+    c = { number, name: String(n || 'Ukážkový zamestnanec'), departmentName: String(o || ''), courseTitle: String(k || ''), issuedAt: issued.toISOString(), validUntil: until.toISOString() }
   } else if (checkCertVerifyToken(number, t)) {
     const res = await payload.find({
       collection: 'certificates',
@@ -61,7 +61,7 @@ export default async function VerifyPage({
       <section className="app-hero">
         <div className="govuk-width-container">
           <h1 className="govuk-heading-xl">Overenie osvedčenia</h1>
-          <p className="govuk-body-l">{COURSE_TITLE}</p>
+          <p className="govuk-body-l">{c?.courseTitle || COURSE_TITLE}</p>
         </div>
       </section>
       <div className="govuk-width-container govuk-main-wrapper">

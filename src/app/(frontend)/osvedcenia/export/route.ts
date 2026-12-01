@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import config from '@/payload.config'
 import { isAdminUser } from '@/access'
 import { CERT_STATUS_LABEL, certStatus, fmtSkDate } from '@/certificates'
+import { listModules, moduleIdOf } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
     })
   }
 
+  const modTitle = new Map((await listModules(payload, { includeUnpublished: true })).map((m) => [m.id, m.title]))
   const res = await payload.find({ collection: 'certificates', pagination: false, depth: 0, sort: '-issuedAt', overrideAccess: true })
   const cell = (v: unknown) => {
     let s = String(v ?? '')
@@ -25,9 +27,10 @@ export async function GET(req: Request) {
     return `"${s.replace(/"/g, '""')}"`
   }
   const rows: unknown[][] = [
-    ['Číslo', 'Meno', 'E-mail', 'Odbor', 'Výsledok (%)', 'Vydané', 'Platné do', 'Stav', 'Dôvod zrušenia'],
+    ['Číslo', 'Modul', 'Meno', 'E-mail', 'Odbor', 'Výsledok (%)', 'Vydané', 'Platné do', 'Stav', 'Dôvod zrušenia'],
     ...(res.docs as AnyDoc[]).map((c) => [
       c.number,
+      modTitle.get(moduleIdOf(c)) || '',
       c.name,
       c.email,
       c.departmentName,

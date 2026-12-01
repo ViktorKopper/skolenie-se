@@ -5,21 +5,25 @@ import { loadBank, type BankQ } from '@/quiz-bank'
 import { shuffle, testPairs } from '@/quiz-shared'
 import { isAdminUser } from '@/access'
 import { TEST_LOCKED_MSG, topicProgress } from '@/user-progress'
+import { moduleBySlug } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 
-// GET /test/start – náhodný záverečný test: 2 otázky z každej témy, rôznej obtiažnosti.
+// GET /test/start?modul=<slug> – náhodný záverečný test: 2 otázky z každej témy, rôznej obtiažnosti.
 // Správne odpovede sa NEposielajú; vyhodnotenie robí /test/submit.
 export async function GET(req: Request) {
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: req.headers })
   if (!user) return NextResponse.json({ ok: false, error: 'Najprv sa prihláste.' }, { status: 401 })
+  const sp = new URL(req.url).searchParams
+  const mod = await moduleBySlug(payload, sp.get('modul'))
+  if (!mod) return NextResponse.json({ ok: false, error: 'Neznámy modul.' }, { status: 404 })
   // ukážkový test (/demo/test) môže admin spustiť aj bez prejdených tém
-  const demo = new URL(req.url).searchParams.get('demo') === '1' && isAdminUser(user)
-  if (!demo && !(await topicProgress(payload, user as { id: string | number; email?: string | null })).complete) {
+  const demo = sp.get('demo') === '1' && isAdminUser(user)
+  if (!demo && !(await topicProgress(payload, user as { id: string | number; email?: string | null }, mod.id)).complete) {
     return NextResponse.json({ ok: false, error: TEST_LOCKED_MSG }, { status: 403 })
   }
-  const bank = await loadBank(payload)
+  const bank = await loadBank(payload, mod.id)
 
   if (bank.topics.length === 0) {
     return NextResponse.json(

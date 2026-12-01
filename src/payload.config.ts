@@ -13,6 +13,7 @@ import { Completions } from './collections/Completions'
 import { TestResults } from './collections/TestResults'
 import { Departments } from './collections/Departments'
 import { Certificates } from './collections/Certificates'
+import { Modules } from './collections/Modules'
 import { CertificateVerifications } from './collections/CertificateVerifications'
 import { migrations } from './migrations'
 
@@ -26,7 +27,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Topics, Questions, Completions, TestResults, Certificates, CertificateVerifications, Departments],
+  collections: [Users, Media, Modules, Topics, Questions, Completions, TestResults, Certificates, CertificateVerifications, Departments],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

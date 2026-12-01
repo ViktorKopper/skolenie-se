@@ -22,9 +22,10 @@ type Props = {
   questions: MiniQuestion[]
   next?: { slug: string; title: string } | null
   loggedIn: boolean
+  testHref?: string
 }
 
-export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
+export default function TopicQuiz({ slug, questions, next, loggedIn, testHref }: Props) {
   const { done, ready } = useProgress()
   const [attempt, setAttempt] = useState(0)
   const [deck, setDeck] = useState<Card[] | null>(null)
@@ -65,12 +66,12 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
 
   if (!ready || !deck) return <section className="quiz-mini" aria-busy="true" />
 
-  if (questions.length === 0) return <CompleteButton slug={slug} next={next} answers={{}} />
+  if (questions.length === 0) return <CompleteButton slug={slug} next={next} testHref={testHref} answers={{}} />
 
   if (done.includes(slug) && !retake && !evaluated) {
     return (
       <>
-        <CompleteButton slug={slug} next={next} />
+        <CompleteButton slug={slug} next={next} testHref={testHref} />
         <p className="quiz-retake">
           <button
             type="button"
@@ -195,7 +196,7 @@ export default function TopicQuiz({ slug, questions, next, loggedIn }: Props) {
 
       {evaluated &&
         (passed ? (
-          <CompleteButton slug={slug} next={next} answers={sel} />
+          <CompleteButton slug={slug} next={next} testHref={testHref} answers={sel} />
         ) : (
           <div className="test-submit">
             <button type="button" className="govuk-button govuk-button--start" onClick={retry}>

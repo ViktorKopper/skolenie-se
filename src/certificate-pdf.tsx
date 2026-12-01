@@ -2,7 +2,7 @@ import path from 'path'
 import React from 'react'
 import QRCode from 'qrcode'
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer'
-import { fmtSkDate } from './certificates'
+import { fmtSkDate, plural } from './certificates'
 
 // PDF osvedčenia (A4 na šírku). Len server.
 // Písmo Source Sans 3 (OFL) a logo sú v /public, aby boli aj v Docker image.
@@ -122,7 +122,8 @@ export async function renderCertificatePdf(d: CertificatePdfData): Promise<Buffe
               <Text style={s.body}>za úspešné absolvovanie školenia</Text>
               <Text style={s.course}>{d.courseTitle}</Text>
               <Text style={s.meta}>
-                {d.topicCount} tém · záverečný test {d.questionCount} otázok · výsledok {d.percent} %
+                {d.topicCount} {plural(d.topicCount, 'téma', 'témy', 'tém')} · záverečný test {d.questionCount}{' '}
+                {plural(d.questionCount, 'otázka', 'otázky', 'otázok')} · výsledok {d.percent} %
               </Text>
             </View>
 
