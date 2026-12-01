@@ -2,6 +2,7 @@ import * as migration_20261124_103657_init from './20261124_103657_init';
 import * as migration_20261125_081916_certificates from './20261125_081916_certificates';
 import * as migration_20261130_120235_certificate_verifications from './20261130_120235_certificate_verifications';
 import * as migration_20261201_120552_modules from './20261201_120552_modules';
+import * as migration_20261201_123118_exercises from './20261201_123118_exercises';
 
 export const migrations = [
   {
@@ -22,6 +23,11 @@ export const migrations = [
   {
     up: migration_20261201_120552_modules.up,
     down: migration_20261201_120552_modules.down,
-    name: '20261201_120552_modules'
+    name: '20261201_120552_modules',
+  },
+  {
+    up: migration_20261201_123118_exercises.up,
+    down: migration_20261201_123118_exercises.down,
+    name: '20261201_123118_exercises'
   },
 ];

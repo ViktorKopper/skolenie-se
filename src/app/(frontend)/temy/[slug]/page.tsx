@@ -8,6 +8,8 @@ import config from '@/payload.config'
 import { listModules, moduleIdOf } from '@/modules'
 import TopicQuiz, { type MiniQuestion } from '../../TopicQuiz'
 import DoneBadge from '../../DoneBadge'
+import ExerciseIcon from '../../ExerciseIcon'
+import { enabledExercises } from '@/exercises/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,6 +81,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const dos: Item[] = topic.dos || []
   const donts: Item[] = topic.donts || []
   const cheat: Item[] = topic.cheatsheet || []
+  const practice = (await enabledExercises(payload)).filter((e) => e.topics.includes(slug))
   const related: Rel[] = (topic.related || []).filter((r: unknown) => r && typeof r === 'object')
 
   return (
@@ -184,6 +187,25 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
             loggedIn={Boolean(user)}
             testHref={testHref}
           />
+
+          {practice.length > 0 && (
+            <section className="app-practice" aria-labelledby="practice-title">
+              <h2 className="govuk-heading-m" id="practice-title">
+                Precvičte si
+              </h2>
+              <div className="ex-mini-grid">
+                {practice.map((e) => (
+                  <Link key={e.slug} href={`/cvicenia/${e.slug}`} className="ex-mini">
+                    <ExerciseIcon name={e.icon} />
+                    <span>
+                      <strong>{e.title}</strong>
+                      <small>Dobrovoľné cvičenie · cca {e.minutes} min</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {related.length > 0 && (
             <section className="app-related">

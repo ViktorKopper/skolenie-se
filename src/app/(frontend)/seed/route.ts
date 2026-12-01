@@ -1,8 +1,12 @@
 import { getPayload } from 'payload'
 import { NextResponse } from 'next/server'
 import config from '@/payload.config'
-import { seedModules, topics } from '@/seed-data'
-import { questions } from '@/seed-questions'
+import { seedModules, topics as topicsModule1 } from '@/seed-data'
+import { questions as questionsModule1 } from '@/seed-questions'
+import { questionsModule2, topicsModule2 } from '@/seed-module2'
+
+const topics = [...topicsModule1, ...topicsModule2]
+const questions = [...questionsModule1, ...questionsModule2]
 import { isAdminUser } from '@/access'
 
 export const dynamic = 'force-dynamic'

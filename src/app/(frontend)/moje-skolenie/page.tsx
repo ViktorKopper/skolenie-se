@@ -6,7 +6,11 @@ import config from '@/payload.config'
 import { certPdfPath } from '@/certificates'
 import { moduleCertificates, moduleIdOf, moduleStates } from '@/modules'
 import { userCompletions, userTests } from '@/user-progress'
+import Link from 'next/link'
 import MyTraining from '../MyTraining'
+import ExerciseIcon from '../ExerciseIcon'
+import { enabledExercises, userExerciseResults } from '@/exercises/server'
+import { exerciseMax } from '@/exercises/data'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +30,8 @@ export default async function MyTrainingPage() {
       : Promise.resolve(null),
     moduleCertificates(payload, u, states),
   ])
+  const [exercises, exResults] = await Promise.all([enabledExercises(payload), userExerciseResults(payload, u)])
+  const exDone = exercises.filter((e) => exResults.has(e.slug)).length
 
   const doneAt = new Map<string, string>()
   for (const c of comps) {
@@ -82,6 +88,42 @@ export default async function MyTrainingPage() {
             passed: Boolean(r.passed),
           }))}
         />
+
+        {exercises.length > 0 && (
+          <section className="my-ex" aria-labelledby="my-ex-title">
+            <h2 className="govuk-heading-l" id="my-ex-title">
+              Cvičenia <span className="home-ex__tag">dobrovoľné</span>
+            </h2>
+            <p className="govuk-body">
+              Vyskúšané: <strong>{exDone} z {exercises.length}</strong>. Cvičenia nemajú vplyv na osvedčenie.
+            </p>
+            <ul className="my-ex__list">
+              {exercises.map((e) => {
+                const r = exResults.get(e.slug)
+                const scored = e.type !== 'password' && e.type !== 'dialog'
+                return (
+                  <li key={e.slug}>
+                    <ExerciseIcon name={e.icon} done={Boolean(r)} />
+                    <Link className="govuk-link" href={`/cvicenia/${e.slug}`}>
+                      {e.title}
+                    </Link>
+                    <span className="my-ex__res">
+                      {!r
+                        ? 'Nevyskúšané'
+                        : scored
+                          ? `${r.bestScore} z ${exerciseMax(e)}`
+                          : e.type === 'dialog'
+                            ? r.bestScore
+                              ? 'Útok zastavený'
+                              : 'Útok neodhalený'
+                            : 'Dokončené'}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   )

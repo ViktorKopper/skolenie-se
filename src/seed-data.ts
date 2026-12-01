@@ -86,6 +86,15 @@ export const seedModules: SeedModule[] = [
     courseTitle: 'Školenie o kyberbezpečnosti – sociálne inžinierstvo',
     required: true,
   },
+  {
+    slug: 'zaklady-kyberbezpecnosti',
+    title: 'Základy kyberbezpečnosti',
+    order: 2,
+    icon: 'shield',
+    description: 'Heslá, dvojfaktorové overenie, zariadenia, práca s údajmi, práca mimo úradu, AI nástroje a čo robiť pri incidente.',
+    courseTitle: 'Školenie o kyberbezpečnosti – základy kyberbezpečnosti',
+    required: true,
+  },
 ]
 
 export type SeedTopic = {

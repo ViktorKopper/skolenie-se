@@ -76,6 +76,8 @@ export interface Config {
     'test-results': TestResult;
     certificates: Certificate;
     'certificate-verifications': CertificateVerification;
+    exercises: Exercise;
+    'exercise-results': ExerciseResult;
     departments: Department;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -93,6 +95,8 @@ export interface Config {
     'test-results': TestResultsSelect<false> | TestResultsSelect<true>;
     certificates: CertificatesSelect<false> | CertificatesSelect<true>;
     'certificate-verifications': CertificateVerificationsSelect<false> | CertificateVerificationsSelect<true>;
+    exercises: ExercisesSelect<false> | ExercisesSelect<true>;
+    'exercise-results': ExerciseResultsSelect<false> | ExerciseResultsSelect<true>;
     departments: DepartmentsSelect<false> | DepartmentsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -416,6 +420,41 @@ export interface CertificateVerification {
   createdAt: string;
 }
 /**
+ * Dobrovoľné interaktívne cvičenia. Vypnuté cvičenie sa používateľom nezobrazí. Obsah sa upravuje v kóde.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercises".
+ */
+export interface Exercise {
+  id: number;
+  title: string;
+  slug: string;
+  enabled?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Kto si vyskúšal ktoré cvičenie. Cvičenia sú dobrovoľné, nemajú vplyv na osvedčenie.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercise-results".
+ */
+export interface ExerciseResult {
+  id: number;
+  user?: (number | null) | User;
+  name?: string | null;
+  email: string;
+  exercise: string;
+  bestScore?: number | null;
+  lastScore?: number | null;
+  max?: number | null;
+  attempts?: number | null;
+  firstAt?: string | null;
+  lastAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Vytvárajú sa automaticky podľa OU v AD. Upravte len zobrazovaný názov.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -487,6 +526,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'certificate-verifications';
         value: number | CertificateVerification;
+      } | null)
+    | ({
+        relationTo: 'exercises';
+        value: number | Exercise;
+      } | null)
+    | ({
+        relationTo: 'exercise-results';
+        value: number | ExerciseResult;
       } | null)
     | ({
         relationTo: 'departments';
@@ -736,6 +783,35 @@ export interface CertificateVerificationsSelect<T extends boolean = true> {
   user?: T;
   ip?: T;
   userAgent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercises_select".
+ */
+export interface ExercisesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  enabled?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercise-results_select".
+ */
+export interface ExerciseResultsSelect<T extends boolean = true> {
+  user?: T;
+  name?: T;
+  email?: T;
+  exercise?: T;
+  bestScore?: T;
+  lastScore?: T;
+  max?: T;
+  attempts?: T;
+  firstAt?: T;
+  lastAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

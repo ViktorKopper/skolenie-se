@@ -6,6 +6,8 @@ import config from '@/payload.config'
 import { certPdfPath, fmtSkDate, plural } from '@/certificates'
 import { isActiveStatus, moduleCertificates, moduleStates, type ModuleCert, type ModuleState } from '@/modules'
 import ModuleIcon from './ModuleIcon'
+import ExerciseIcon from './ExerciseIcon'
+import { enabledExercises, userExerciseResults } from '@/exercises/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +56,7 @@ export default async function HomePage() {
   const required = cards.filter((c) => c.m.required)
   const doneCount = required.filter((c) => c.done).length
   const currentSlug = required.find((c) => !c.done)?.m.slug
+  const [exercises, exResults] = await Promise.all([enabledExercises(payload), userExerciseResults(payload, user)])
 
   return (
     <>
@@ -133,6 +136,34 @@ export default async function HomePage() {
               </section>
             ))}
           </div>
+        )}
+
+        {exercises.length > 0 && (
+          <section className="home-ex" aria-labelledby="home-ex-title">
+            <div className="home-ex__head">
+              <h2 className="govuk-heading-l" id="home-ex-title">
+                Cvičenia <span className="home-ex__tag">dobrovoľné</span>
+              </h2>
+              <Link className="govuk-link" href="/cvicenia">
+                Všetky cvičenia
+              </Link>
+            </div>
+            <p className="govuk-body">Vyskúšajte si v praxi, či spoznáte podvod. Na osvedčenie nemajú vplyv.</p>
+            <div className="ex-mini-grid">
+              {exercises.map((e) => {
+                const done = exResults.has(e.slug)
+                return (
+                  <Link key={e.slug} href={`/cvicenia/${e.slug}`} className={`ex-mini${done ? ' ex-mini--done' : ''}`}>
+                    <ExerciseIcon name={e.icon} done={done} />
+                    <span>
+                      <strong>{e.title}</strong>
+                      <small>{done ? 'Vyskúšané' : `cca ${e.minutes} min`}</small>
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
         )}
       </div>
     </>

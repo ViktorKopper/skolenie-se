@@ -27,6 +27,15 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="m9 14 2 2 4-4" />
     </>
   ),
+  exercise: (
+    <>
+      <path d="M12 2a10 10 0 1 0 10 10" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="m15 9 6-6" />
+      <path d="M17 3h4v4" />
+    </>
+  ),
   cert: (
     <>
       <circle cx="12" cy="8" r="6" />
@@ -130,6 +139,12 @@ export default function Nav() {
             <a className="govuk-header__link nav-link" href="/kviz">
               <Icon name="quiz" />
               Kvíz
+            </a>
+          </li>
+          <li className={item(path.startsWith('/cvicenia'))}>
+            <a className="govuk-header__link nav-link" href="/cvicenia">
+              <Icon name="exercise" />
+              Cvičenia
             </a>
           </li>
           <li className={item(path.startsWith('/moje-skolenie') || path.startsWith('/potvrdenie'))}>
