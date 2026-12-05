@@ -494,6 +494,7 @@ export interface PhishingResult {
   clicks?: number | null;
   sendError?: boolean | null;
   notifiedAt?: string | null;
+  notifiedKind?: ('test' | 'info') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -896,6 +897,7 @@ export interface PhishingResultsSelect<T extends boolean = true> {
   clicks?: T;
   sendError?: T;
   notifiedAt?: T;
+  notifiedKind?: T;
   updatedAt?: T;
   createdAt?: T;
 }

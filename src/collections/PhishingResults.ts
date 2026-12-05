@@ -30,5 +30,14 @@ export const PhishingResults: CollectionConfig = {
     { name: 'clicks', type: 'number', defaultValue: 0, label: 'Počet kliknutí' },
     { name: 'sendError', type: 'checkbox', defaultValue: false, label: 'Chyba odoslania' },
     { name: 'notifiedAt', type: 'date', label: 'E-mail po kampani', admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    {
+      name: 'notifiedKind',
+      type: 'select',
+      label: 'Druh e-mailu',
+      options: [
+        { label: 'Povinný test (klikol)', value: 'test' },
+        { label: 'Informačný (neklikol)', value: 'info' },
+      ],
+    },
   ],
 }

@@ -5,6 +5,7 @@ import * as migration_20261201_120552_modules from './20261201_120552_modules';
 import * as migration_20261201_123118_exercises from './20261201_123118_exercises';
 import * as migration_20261201_133149_module3 from './20261201_133149_module3';
 import * as migration_20261205_112634_gophish from './20261205_112634_gophish';
+import * as migration_20261205_121541_gophish_notified_kind from './20261205_121541_gophish_notified_kind';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261205_112634_gophish.up,
     down: migration_20261205_112634_gophish.down,
-    name: '20261205_112634_gophish'
+    name: '20261205_112634_gophish',
+  },
+  {
+    up: migration_20261205_121541_gophish_notified_kind.up,
+    down: migration_20261205_121541_gophish_notified_kind.down,
+    name: '20261205_121541_gophish_notified_kind'
   },
 ];

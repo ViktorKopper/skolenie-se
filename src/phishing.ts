@@ -160,6 +160,7 @@ export type CampaignRow = {
   reportedAt: string | null
   clicks: number
   notifiedAt: string | null
+  notifiedKind: 'test' | 'info' | null
   followUpDone: boolean
   sendError: boolean
 }
@@ -177,8 +178,48 @@ export type CampaignStats = {
   submitted: number
   reported: number
   followUpDone: number
-  toNotify: number
+  toNotify: number // klikli a čakajú na e-mail s povinným testom
+  toNotifyInfo: number // oslovení, ktorí neklikli a ešte nedostali žiadny e-mail
+  rating: Rating
   rows: CampaignRow[]
+}
+
+const reached = (r: CampaignRow) => Boolean(r.sentAt || r.openedAt || r.clickedAt || r.reportedAt)
+/** klikol, test po kliknutí ešte nespravil a e-mail s testom ešte nedostal (informačný sa nepočíta) */
+export const needsTestMail = (r: CampaignRow) => Boolean(r.clickedAt) && !r.followUpDone && (!r.notifiedAt || r.notifiedKind === 'info')
+/** oslovený, neklikol a ešte nedostal žiadny e-mail */
+export const needsInfoMail = (r: CampaignRow) => reached(r) && !r.clickedAt && !r.notifiedAt
+
+// ───────────────────────────── hodnotenie kampane
+// Skóre 0–100: od 100 sa odpočíta podiel ľudí podľa najhoršieho kroku, ktorý urobili, a pripočíta sa bonus za nahlásenie.
+//   zadali údaje  −1,0 bodu za každé %
+//   klikli (bez zadania údajov)  −0,8
+//   otvorili (bez kliknutia)  −0,2
+//   nahlásili  +0,3
+export const RATING_WEIGHTS = { submitted: 1, clicked: 0.8, opened: 0.2, reported: 0.3 }
+const GRADES: [number, string, string, string][] = [
+  [90, 'A', 'Výborné', 'ok'],
+  [80, 'B', 'Dobré', 'ok'],
+  [65, 'C', 'Priemerné', 'wip'],
+  [50, 'D', 'Slabé', 'fail'],
+  [0, 'E', 'Kritické', 'fail'],
+]
+export type Rating = { score: number; grade: string; label: string; tone: string; pct: { opened: number; clicked: number; submitted: number; reported: number } }
+
+export function rateCampaign(rows: Pick<CampaignRow, 'sentAt' | 'openedAt' | 'clickedAt' | 'submittedAt' | 'reportedAt'>[]): Rating {
+  const all = rows.filter((r) => r.sentAt || r.openedAt || r.clickedAt || r.reportedAt)
+  const n = all.length || 1
+  const p = (k: number) => (k / n) * 100
+  const submitted = all.filter((r) => r.submittedAt).length
+  const clicked = all.filter((r) => r.clickedAt).length
+  const opened = all.filter((r) => r.openedAt || r.clickedAt).length
+  const reported = all.filter((r) => r.reportedAt).length
+  const w = RATING_WEIGHTS
+  const raw =
+    100 - w.submitted * p(submitted) - w.clicked * p(clicked - submitted) - w.opened * p(opened - clicked) + w.reported * p(reported)
+  const score = all.length ? Math.max(0, Math.min(100, Math.round(raw))) : 0
+  const [, grade, label, tone] = GRADES.find(([min]) => score >= min)!
+  return { score, grade, label, tone, pct: { opened: Math.round(p(opened)), clicked: Math.round(p(clicked)), submitted: Math.round(p(submitted)), reported: Math.round(p(reported)) } }
 }
 
 /** Kampane s počtami. department = len ľudia z daného odboru (vedúci). */
@@ -206,6 +247,7 @@ export async function campaignStats(payload: Payload, scope: { department?: stri
           reportedAt: r.reportedAt || null,
           clicks: Number(r.clicks) || 0,
           notifiedAt: r.notifiedAt || null,
+          notifiedKind: r.notifiedKind || null,
           followUpDone: Boolean(f && p && p > f),
           sendError: Boolean(r.sendError),
         }
@@ -227,7 +269,9 @@ export async function campaignStats(payload: Payload, scope: { department?: stri
       submitted: rows.filter((r) => r.submittedAt).length,
       reported: rows.filter((r) => r.reportedAt).length,
       followUpDone: clicked.filter((r) => r.followUpDone).length,
-      toNotify: clicked.filter((r) => !r.notifiedAt && !r.followUpDone).length,
+      toNotify: rows.filter(needsTestMail).length,
+      toNotifyInfo: rows.filter(needsInfoMail).length,
+      rating: rateCampaign(rows),
       rows,
     }
   })
@@ -287,27 +331,64 @@ export function mailFor(name: string, campaignAt: string, submitted: boolean, du
   return { subject: 'Cvičná phishingová správa – doplňte si prosím školenie', text, html }
 }
 
+/** Informačný e-mail pre oslovených, ktorí neklikli (kto nahlásil, dostane poďakovanie). */
+export function infoMailFor(name: string, campaignAt: string, reported: boolean, sender: Sender | null) {
+  const app = (process.env.APP_URL || 'https://lms.uppvl.sk').replace(/\/$/, '')
+  const host = app.replace(/^https?:\/\//, '')
+  const lines = [
+    `Dobrý deň${name ? `, ${name}` : ''},`,
+    '',
+    `${skDate(campaignAt)} ste dostali cvičnú phishingovú správu, ktorú úrad rozoslal v rámci zvyšovania bezpečnostného povedomia.`,
+    reported ? 'Správu ste nahlásili – presne tak treba postupovať. Ďakujeme.' : 'Na odkaz v nej ste neklikli – výborne.',
+    '',
+    'Podvodné správy budú prichádzať aj naďalej, cvičné aj skutočné. Pri podozrivej správe neklikajte na odkazy ani neotvárajte prílohy a nahláste ju IT.',
+    '',
+    `Ak si chcete pripomenúť, ako podvod spoznať, prejdite si modul „Sociálne inžinierstvo“ v aplikácii Školenie o kyberbezpečnosti. E-mail zámerne neobsahuje žiadny odkaz: do prehliadača napíšte adresu ${host}.`,
+    '',
+    'S pozdravom',
+    ...(sender?.name ? [sender.name] : []),
+    'Oddelenie IT',
+  ]
+  const text = lines.join('\n')
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${lines.map((l) => (l ? `<p style="margin:0 0 4px">${esc(l)}</p>` : '<br>')).join('')}</div>`
+  return { subject: reported ? 'Cvičná phishingová správa – ďakujeme za nahlásenie' : 'Cvičná phishingová správa – vyhodnotenie', text, html }
+}
+
+export type NotifyMode = 'clicked' | 'all'
+
 /**
- * Pošle e-mail každému, kto v kampani klikol, ešte nedostal e-mail a odvtedy neprešiel testom.
- * Každý dostane e-mail len raz (notifiedAt).
+ * mode 'clicked': e-mail s povinným testom tým, čo klikli a test odvtedy neprešli.
+ * mode 'all': navyše informačný e-mail všetkým ostatným osloveným.
+ * Každý dostane každý druh e-mailu najviac raz (notifiedAt + notifiedKind).
  */
-export async function notifyCampaign(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null) {
+export async function notifyCampaign(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null, mode: NotifyMode = 'clicked') {
   if (!smtpConfigured()) throw new Error('SMTP nie je nastavené (SMTP_HOST).')
   if (!sender) throw new Error('Chýba adresa odosielateľa – váš účet nemá e-mail a SMTP_FROM nie je nastavené.')
   const from = sender.name ? { name: sender.name, address: sender.email } : sender.email
   const camp = (await payload.findByID({ collection: 'phishing-campaigns', id: campaignId, depth: 0, overrideAccess: true })) as AnyDoc
   const stats = (await campaignStats(payload)).find((c) => c.id === camp.id)
-  const targets = (stats?.rows || []).filter((r) => r.clickedAt && !r.notifiedAt && !r.followUpDone)
+  const rows = stats?.rows || []
+  const targets: [CampaignRow, 'test' | 'info'][] = [
+    ...rows.filter(needsTestMail).map((r) => [r, 'test'] as [CampaignRow, 'test']),
+    ...(mode === 'all' ? rows.filter(needsInfoMail).map((r) => [r, 'info'] as [CampaignRow, 'info']) : []),
+  ]
   const tx = transport()
   let sent = 0
+  let sentTest = 0
+  let sentInfo = 0
   const failed: string[] = []
   const at = camp.firstEventAt || new Date().toISOString()
-  for (const r of targets) {
+  for (const [r, kind] of targets) {
     try {
-      await tx.sendMail({ from, to: r.email, ...mailFor(r.name === r.email ? '' : r.name, at, Boolean(r.submittedAt), dueDate, sender) })
+      const nm = r.name === r.email ? '' : r.name
+      const mail = kind === 'test' ? mailFor(nm, at, Boolean(r.submittedAt), dueDate, sender) : infoMailFor(nm, at, Boolean(r.reportedAt), sender)
+      await tx.sendMail({ from, to: r.email, ...mail })
       const row = (await payload.find({ collection: 'phishing-results', where: { and: [{ campaign: { equals: camp.id } }, { email: { equals: r.email } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0] as AnyDoc
-      await payload.update({ collection: 'phishing-results', id: row.id, data: { notifiedAt: new Date().toISOString() } as never, overrideAccess: true, depth: 0 })
+      await payload.update({ collection: 'phishing-results', id: row.id, data: { notifiedAt: new Date().toISOString(), notifiedKind: kind } as never, overrideAccess: true, depth: 0 })
       sent++
+      if (kind === 'test') sentTest++
+      else sentInfo++
     } catch (e) {
       payload.logger.error(`phishing: e-mail pre ${r.email} zlyhal: ${(e as Error).message}`)
       failed.push(r.email)
@@ -322,5 +403,5 @@ export async function notifyCampaign(payload: Payload, campaignId: string | numb
       depth: 0,
     })
   }
-  return { sent, failed }
+  return { sent, sentTest, sentInfo, failed }
 }

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import React from 'react'
 import config from '@/payload.config'
 import { isAdminUser, isManagerUser } from '@/access'
-import { campaignStats, mailFor, senderFrom, smtpConfigured, type CampaignStats } from '@/phishing'
+import { campaignStats, infoMailFor, mailFor, rateCampaign, RATING_WEIGHTS, senderFrom, smtpConfigured, type CampaignStats, type Rating } from '@/phishing'
 import NotifyForm from './NotifyForm'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +16,40 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 const d = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('sk-SK', { timeZone: 'Europe/Bratislava' }) : '')
 const dt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('sk-SK', { timeZone: 'Europe/Bratislava', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+
+function RatingBadge({ r, big }: { r: Rating; big?: boolean }) {
+  return (
+    <span className={`ph-grade ph-grade--${r.tone}${big ? ' ph-grade--big' : ''}`} title={`Skóre ${r.score} zo 100`}>
+      <strong>{r.grade}</strong>
+      <span>
+        {r.label} · {r.score}/100
+      </span>
+    </span>
+  )
+}
+
+function RatingHelp() {
+  const w = RATING_WEIGHTS
+  const n = (x: number) => String(x).replace('.', ',')
+  return (
+    <details className="govuk-details ph-help">
+      <summary className="govuk-details__summary">
+        <span className="govuk-details__summary-text">Ako sa počíta hodnotenie</span>
+      </summary>
+      <div className="govuk-details__text">
+        <p className="govuk-body-s">
+          Skóre začína na 100. Každý oslovený sa počíta podľa najhoršieho kroku, ktorý urobil: za každé % ľudí, ktorí zadali údaje, sa odpočíta {n(w.submitted)} bodu, za
+          každé % tých, čo len klikli, {n(w.clicked)} bodu a za každé % tých, čo správu len otvorili, {n(w.opened)} bodu. Za každé % ľudí, ktorí správu nahlásili, sa
+          pripočíta {n(w.reported)} bodu.
+        </p>
+        <p className="govuk-body-s">
+          A výborné 90–100 · B dobré 80–89 · C priemerné 65–79 · D slabé 50–64 · E kritické pod 50. Otvorenie má malú váhu, lebo ho GoPhish zachytí len pri načítaní
+          obrázkov a samo osebe neohrozuje.
+        </p>
+      </div>
+    </details>
+  )
+}
 
 function Rates({ c }: { c: CampaignStats }) {
   const items: [string, number, string][] = [
@@ -54,6 +88,16 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
   const depName = new Map(deps.map((x) => [x.ou as string, (x.name as string) || (x.ou as string)]))
   const { kampan } = await searchParams
   const detail = admin && kampan ? stats.find((c) => String(c.id) === kampan) : undefined
+  // rozpis podľa odborov (len detail pre admina)
+  const byDep = detail
+    ? [...new Set(detail.rows.map((r) => r.department))]
+        .map((ou) => {
+          const rows = detail.rows.filter((r) => r.department === ou)
+          return { ou, name: ou ? depName.get(ou) || ou : 'Nezaradení', n: rows.filter((r) => r.sentAt || r.openedAt || r.clickedAt || r.reportedAt).length, r: rateCampaign(rows) }
+        })
+        .filter((g) => g.n > 0)
+        .sort((a, b) => a.r.score - b.r.score)
+    : []
 
   return (
     <>
@@ -70,6 +114,7 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
         </p>
 
         {!admin && <p className="govuk-body">Vedúci vidia výsledky svojho odboru súhrnne, bez mien.</p>}
+        {!detail && stats.length > 0 && <RatingHelp />}
 
         {stats.length === 0 && (
           <div className="rep-note">
@@ -89,14 +134,56 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
               GoPhish ID {detail.gophishId} · prvá udalosť {d(detail.firstEventAt)} · posledná {d(detail.lastEventAt)}
               {detail.notifiedAt && ` · e-maily odoslané ${d(detail.notifiedAt)}${detail.dueDate ? `, termín ${d(detail.dueDate)}` : ''}`}
             </p>
+            <div className="ph-rating">
+              <RatingBadge r={detail.rating} big />
+              <RatingHelp />
+            </div>
             <Rates c={detail} />
             <NotifyForm
               campaign={detail.id}
-              count={detail.toNotify}
+              countTest={detail.toNotify}
+              countInfo={detail.toNotifyInfo}
               smtp={smtpConfigured()}
               sender={senderFrom(user)}
-              preview={mailFor('Meno Priezvisko', detail.firstEventAt || new Date().toISOString(), false, null, senderFrom(user)).text}
+              previewTest={mailFor('Meno Priezvisko', detail.firstEventAt || new Date().toISOString(), false, null, senderFrom(user)).text}
+              previewInfo={infoMailFor('Meno Priezvisko', detail.firstEventAt || new Date().toISOString(), false, senderFrom(user)).text}
             />
+            {byDep.length > 1 && (
+              <>
+                <h3 className="govuk-heading-m">Podľa odborov</h3>
+                <div className="rep-table-wrap rep-block">
+                  <table className="rep-table">
+                    <thead>
+                      <tr>
+                        <th>Odbor</th>
+                        <th>Oslovení</th>
+                        <th>Otvorili</th>
+                        <th>Klikli</th>
+                        <th>Zadali údaje</th>
+                        <th>Nahlásili</th>
+                        <th>Hodnotenie</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {byDep.map((g) => (
+                        <tr key={g.ou}>
+                          <td>{g.name}</td>
+                          <td>{g.n}</td>
+                          <td>{g.r.pct.opened} %</td>
+                          <td>{g.r.pct.clicked} %</td>
+                          <td>{g.r.pct.submitted} %</td>
+                          <td>{g.r.pct.reported} %</td>
+                          <td>
+                            <RatingBadge r={g.r} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <h3 className="govuk-heading-m">Ľudia</h3>
+              </>
+            )}
             <div className="rep-table-wrap rep-block">
               <table className="rep-table">
                 <thead>
@@ -125,7 +212,7 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
                       <td>{r.submittedAt ? <span className="rep-badge rep-badge--fail">{dt(r.submittedAt)}</span> : ''}</td>
                       <td>{r.reportedAt ? <span className="rep-badge rep-badge--ok">{dt(r.reportedAt)}</span> : ''}</td>
                       <td>{r.clickedAt ? r.followUpDone ? <span className="rep-badge rep-badge--ok">splnený</span> : <span className="rep-badge rep-badge--fail">nesplnený</span> : ''}</td>
-                      <td>{d(r.notifiedAt)}</td>
+                      <td>{r.notifiedAt ? `${d(r.notifiedAt)}${r.notifiedKind === 'info' ? ' (info)' : ''}` : ''}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -137,6 +224,7 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
             <section key={c.id} className="ph-camp">
               <div className="ph-camp__head">
                 <h2 className="govuk-heading-m">{c.name}</h2>
+                {c.targets > 0 && <RatingBadge r={c.rating} />}
                 <span className="govuk-body-s">
                   {d(c.firstEventAt)}
                   {c.notifiedAt ? ` · e-maily odoslané ${d(c.notifiedAt)}` : ''}

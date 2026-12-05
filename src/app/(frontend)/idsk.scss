@@ -943,3 +943,17 @@ body { color: #0b0c0c; }
 .ph-alert .govuk-button, .ph-alert .govuk-button:link, .ph-alert .govuk-button:visited { color: #fff; text-decoration: none; }
 .ph-preview { margin: 10px 0 0; }
 .ph-preview pre { white-space: pre-wrap; font-family: inherit; font-size: 15px; margin: 0; }
+.ph-grade { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 3px 12px 3px 3px; font-size: 14px; font-weight: 700; }
+.ph-grade strong { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 15px; }
+.ph-grade--ok { background: #e8f5ee; color: #00703c; } .ph-grade--ok strong { background: #00703c; }
+.ph-grade--wip { background: #fff4d6; color: #8a5a00; } .ph-grade--wip strong { background: #c27c0e; }
+.ph-grade--fail { background: #fbeae8; color: #b3261e; } .ph-grade--fail strong { background: #b3261e; }
+.ph-grade--big { font-size: 18px; padding: 4px 18px 4px 4px; gap: 12px; }
+.ph-grade--big strong { width: 44px; height: 44px; font-size: 24px; }
+.ph-rating { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
+.ph-rating .ph-help { margin: 8px 0 0; }
+.ph-help { margin-bottom: 24px; }
+.ph-help .govuk-body-s { max-width: 760px; }
+.ph-notify__info { flex: 1; min-width: 320px; }
+.ph-radios { margin: 10px 0; }
+.ph-radios .govuk-label { font-size: 16px; }
