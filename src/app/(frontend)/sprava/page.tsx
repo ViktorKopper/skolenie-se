@@ -85,6 +85,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </section>
 
       <div className="govuk-width-container govuk-main-wrapper">
+        <p className="govuk-body ph-link">
+          <Link className="govuk-link" href="/sprava/phishing">
+            Phishingové kampane →
+          </Link>
+        </p>
         {admin && odbor && (
           <p className="govuk-body">
             <Link href="/sprava">← Späť na celý úrad</Link>

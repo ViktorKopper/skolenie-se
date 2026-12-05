@@ -78,6 +78,8 @@ export interface Config {
     'certificate-verifications': CertificateVerification;
     exercises: Exercise;
     'exercise-results': ExerciseResult;
+    'phishing-campaigns': PhishingCampaign;
+    'phishing-results': PhishingResult;
     departments: Department;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -97,6 +99,8 @@ export interface Config {
     'certificate-verifications': CertificateVerificationsSelect<false> | CertificateVerificationsSelect<true>;
     exercises: ExercisesSelect<false> | ExercisesSelect<true>;
     'exercise-results': ExerciseResultsSelect<false> | ExerciseResultsSelect<true>;
+    'phishing-campaigns': PhishingCampaignsSelect<false> | PhishingCampaignsSelect<true>;
+    'phishing-results': PhishingResultsSelect<false> | PhishingResultsSelect<true>;
     departments: DepartmentsSelect<false> | DepartmentsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -455,6 +459,45 @@ export interface ExerciseResult {
   createdAt: string;
 }
 /**
+ * Kampane z GoPhish (webhook). Názov si môžete prepísať, ostatné polia vypĺňa aplikácia.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "phishing-campaigns".
+ */
+export interface PhishingCampaign {
+  id: number;
+  name: string;
+  gophishId: number;
+  firstEventAt?: string | null;
+  lastEventAt?: string | null;
+  notifiedAt?: string | null;
+  dueDate?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Kto v ktorej kampani otvoril, klikol, zadal údaje alebo správu nahlásil. Zadané údaje sa neukladajú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "phishing-results".
+ */
+export interface PhishingResult {
+  id: number;
+  campaign: number | PhishingCampaign;
+  email: string;
+  user?: (number | null) | User;
+  sentAt?: string | null;
+  openedAt?: string | null;
+  clickedAt?: string | null;
+  submittedAt?: string | null;
+  reportedAt?: string | null;
+  clicks?: number | null;
+  sendError?: boolean | null;
+  notifiedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Vytvárajú sa automaticky podľa OU v AD. Upravte len zobrazovaný názov.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -534,6 +577,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'exercise-results';
         value: number | ExerciseResult;
+      } | null)
+    | ({
+        relationTo: 'phishing-campaigns';
+        value: number | PhishingCampaign;
+      } | null)
+    | ({
+        relationTo: 'phishing-results';
+        value: number | PhishingResult;
       } | null)
     | ({
         relationTo: 'departments';
@@ -812,6 +863,39 @@ export interface ExerciseResultsSelect<T extends boolean = true> {
   attempts?: T;
   firstAt?: T;
   lastAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "phishing-campaigns_select".
+ */
+export interface PhishingCampaignsSelect<T extends boolean = true> {
+  name?: T;
+  gophishId?: T;
+  firstEventAt?: T;
+  lastEventAt?: T;
+  notifiedAt?: T;
+  dueDate?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "phishing-results_select".
+ */
+export interface PhishingResultsSelect<T extends boolean = true> {
+  campaign?: T;
+  email?: T;
+  user?: T;
+  sentAt?: T;
+  openedAt?: T;
+  clickedAt?: T;
+  submittedAt?: T;
+  reportedAt?: T;
+  clicks?: T;
+  sendError?: T;
+  notifiedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

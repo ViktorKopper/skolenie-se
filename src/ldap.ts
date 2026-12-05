@@ -47,7 +47,7 @@ export const ldapConfigured = () => {
 
 // ───────── TLS: koreňový certifikát CA (PEM aj DER z certutil)
 let caCache: Buffer[] | undefined
-function loadCa(file: string): Buffer[] | undefined {
+export function loadCa(file: string): Buffer[] | undefined {
   if (!file) return undefined
   if (caCache) return caCache
   const raw = fs.readFileSync(file)

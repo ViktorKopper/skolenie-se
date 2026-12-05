@@ -10,6 +10,7 @@ const OPEN = [
   /^\/potvrdenie\//,
   /^\/overenie\//, // overenie osvedčenia z QR kódu (podpísaný odkaz)
   /^\/seed$/,
+  /^\/gophish\/webhook$/, // udalosti z GoPhish (overuje sa HMAC podpis)
   /^\/(progress|test)(\/|$)/,
   /^\/sprava\/export$/,
 ]

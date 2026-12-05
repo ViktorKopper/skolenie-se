@@ -921,3 +921,25 @@ body { color: #0b0c0c; }
 .ex-options--row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .ex-options--row .ex-option { text-align: center; }
 .ex-card + .ex-q { margin-top: 24px; }
+
+// phishingové kampane
+.ph-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ph-camp { margin-bottom: 36px; }
+.ph-camp__head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.ph-camp__head .govuk-heading-m { margin: 0; }
+.ph-camp__head .govuk-link { margin-left: auto; }
+.ph-sub { color: #6b7280; margin: 2px 0 0; }
+.ph-notify { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-end; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px 20px; margin: 20px 0; }
+.ph-notify .govuk-body-s { margin: 4px 0 0; max-width: 560px; }
+.ph-notify__form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.ph-notify__form .govuk-label { margin: 0; width: 100%; }
+.ph-notify__form .govuk-button, .ph-notify__form .govuk-input { margin: 0; }
+.ph-ok { color: #00703c; font-weight: 700; width: 100%; }
+.ph-err { color: #b1250f; font-weight: 700; width: 100%; }
+.ph-alert { border-left: 5px solid #d4351c; background: #fdf0ee; padding: 16px 20px; margin: 0 0 28px; border-radius: 0 8px 8px 0; }
+.ph-alert h2 { margin: 0 0 6px; }
+.ph-alert p { margin: 0 0 12px; }
+.ph-alert .govuk-button { margin: 0; }
+.ph-alert .govuk-button, .ph-alert .govuk-button:link, .ph-alert .govuk-button:visited { color: #fff; text-decoration: none; }
+.ph-preview { margin: 10px 0 0; }
+.ph-preview pre { white-space: pre-wrap; font-family: inherit; font-size: 15px; margin: 0; }

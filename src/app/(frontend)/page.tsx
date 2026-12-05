@@ -2,6 +2,8 @@ import { getPayload } from 'payload'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import React from 'react'
+import PhishingNotice from './PhishingNotice'
+import { pendingFollowUps } from '@/phishing'
 import config from '@/payload.config'
 import { certPdfPath, fmtSkDate, plural } from '@/certificates'
 import { isActiveStatus, moduleCertificates, moduleStates, type ModuleCert, type ModuleState } from '@/modules'
@@ -49,6 +51,7 @@ function cardState(m: ModuleState, cert: ModuleCert | undefined): { badge: Badge
 export default async function HomePage() {
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: await headers() })
+  const phish = await pendingFollowUps(payload, user)
 
   const states = (await moduleStates(payload, user)).filter((m) => m.total > 0)
   const certs = user ? await moduleCertificates(payload, user, states) : new Map<string, ModuleCert>()
@@ -82,6 +85,7 @@ export default async function HomePage() {
       </section>
 
       <div className="govuk-width-container govuk-main-wrapper">
+        <PhishingNotice items={phish} />
         <h2 className="govuk-heading-l">Moduly školenia</h2>
 
         {cards.length === 0 ? (

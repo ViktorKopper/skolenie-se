@@ -2,6 +2,8 @@ import { getPayload } from 'payload'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import React from 'react'
+import PhishingNotice from '../PhishingNotice'
+import { pendingFollowUps } from '@/phishing'
 import config from '@/payload.config'
 import { certPdfPath } from '@/certificates'
 import { moduleCertificates, moduleIdOf, moduleStates } from '@/modules'
@@ -17,6 +19,7 @@ export const dynamic = 'force-dynamic'
 export default async function MyTrainingPage() {
   const payload = await getPayload({ config: await config })
   const { user } = await payload.auth({ headers: await headers() })
+  const phish = await pendingFollowUps(payload, user)
   if (!user) redirect('/prihlasenie?next=/moje-skolenie')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const u = user as any
@@ -50,6 +53,7 @@ export default async function MyTrainingPage() {
         </div>
       </section>
       <div className="govuk-width-container govuk-main-wrapper">
+        <PhishingNotice items={phish} />
         <MyTraining
           user={{
             name: u.name || u.email,

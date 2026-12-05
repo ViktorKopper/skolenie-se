@@ -1,0 +1,31 @@
+import { getPayload } from 'payload'
+import { NextResponse } from 'next/server'
+import config from '@/payload.config'
+import { isAdminUser } from '@/access'
+import { notifyCampaign, senderFrom } from '@/phishing'
+
+export const dynamic = 'force-dynamic'
+
+// POST /sprava/phishing/notify { campaign, dueDate? } – e-mail po kampani (len admin, každý dostane len raz)
+export async function POST(req: Request) {
+  const payload = await getPayload({ config: await config })
+  const { user } = await payload.auth({ headers: req.headers })
+  if (!isAdminUser(user)) return NextResponse.json({ ok: false, error: 'Len pre administrátorov.' }, { status: 403 })
+
+  let body: { campaign?: unknown; dueDate?: unknown }
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Neplatná požiadavka.' }, { status: 400 })
+  }
+  const campaign = typeof body.campaign === 'string' || typeof body.campaign === 'number' ? body.campaign : null
+  const due = typeof body.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? `${body.dueDate}T12:00:00.000Z` : null
+  if (!campaign) return NextResponse.json({ ok: false, error: 'Chýba kampaň.' }, { status: 400 })
+
+  try {
+    const r = await notifyCampaign(payload, campaign, due, senderFrom(user))
+    return NextResponse.json({ ok: true, ...r })
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 })
+  }
+}

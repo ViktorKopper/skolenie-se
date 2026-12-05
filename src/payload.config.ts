@@ -17,6 +17,8 @@ import { Modules } from './collections/Modules'
 import { CertificateVerifications } from './collections/CertificateVerifications'
 import { Exercises } from './collections/Exercises'
 import { ExerciseResults } from './collections/ExerciseResults'
+import { PhishingCampaigns } from './collections/PhishingCampaigns'
+import { PhishingResults } from './collections/PhishingResults'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -29,7 +31,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Modules, Topics, Questions, Completions, TestResults, Certificates, CertificateVerifications, Exercises, ExerciseResults, Departments],
+  collections: [Users, Media, Modules, Topics, Questions, Completions, TestResults, Certificates, CertificateVerifications, Exercises, ExerciseResults, PhishingCampaigns, PhishingResults, Departments],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
