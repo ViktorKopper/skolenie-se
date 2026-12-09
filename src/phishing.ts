@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import tls from 'node:tls'
 import type { Payload, Where } from 'payload'
 import nodemailer from 'nodemailer'
 import { loadCa } from './ldap'
@@ -294,15 +295,44 @@ export function senderFrom(u: AnyDoc | null | undefined): Sender | null {
 }
 
 function transport() {
-  const ca = process.env.LDAP_CA_FILE ? loadCa(process.env.LDAP_CA_FILE) : undefined
+  // vlastná CA (UPPVL) + bežné verejné CA – aby prešiel certifikát Exchange vydaný ktoroukoľvek z nich
+  const own = process.env.LDAP_CA_FILE ? loadCa(process.env.LDAP_CA_FILE) || [] : []
+  const user = process.env.SMTP_USER || ''
+  const pass = process.env.SMTP_PASS || ''
+  const auth = Boolean(user && pass)
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 25),
-    secure: false, // STARTTLS, ak ho server ponúka
-    tls: { ca, minVersion: 'TLSv1.2', rejectUnauthorized: process.env.SMTP_TLS_INSECURE !== '1' },
+    port: Number(process.env.SMTP_PORT || (auth ? 587 : 25)),
+    secure: false, // STARTTLS
+    requireTLS: auth || process.env.SMTP_REQUIRE_TLS === '1', // heslo nikdy nešifrovane
+    auth: auth ? { user, pass } : undefined,
+    tls: { ca: [...tls.rootCertificates, ...own], minVersion: 'TLSv1.2', rejectUnauthorized: process.env.SMTP_TLS_INSECURE !== '1' },
     connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
   })
 }
+
+/**
+ * Hlavička From/Reply-To. Predvolene je odosielateľ admin, ktorý odosiela.
+ * SMTP_FROM_FIXED=1: vždy SMTP_FROM (napr. zdieľaná schránka IT), odpovede idú adminovi (Reply-To).
+ */
+function addressing(sender: Sender) {
+  const me = sender.name ? { name: sender.name, address: sender.email } : sender.email
+  if (process.env.SMTP_FROM_FIXED === '1' && process.env.SMTP_FROM) return { from: process.env.SMTP_FROM, replyTo: me }
+  return { from: me }
+}
+
+/** Text „Odosielateľ“ pre obrazovku. */
+export function senderLabel(sender: Sender | null): string {
+  if (!sender) return 'chýba'
+  const me = sender.name ? `${sender.name} <${sender.email}>` : sender.email
+  if (process.env.SMTP_FROM_FIXED === '1' && process.env.SMTP_FROM) return `${process.env.SMTP_FROM} (odpovede: ${me})`
+  return me
+}
+
+const wrapHtml = (body: string) =>
+  `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>${body}</body></html>`
 
 const skDate = (iso: string) => new Date(iso).toLocaleDateString('sk-SK', { timeZone: 'Europe/Bratislava' })
 
@@ -327,7 +357,7 @@ export function mailFor(name: string, campaignAt: string, submitted: boolean, du
   ]
   const text = lines.join('\n')
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${lines.map((l) => (l ? `<p style="margin:0 0 4px">${esc(l)}</p>` : '<br>')).join('')}</div>`
+  const html = wrapHtml(`<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${lines.map((l) => (l ? `<p style="margin:0 0 4px">${esc(l)}</p>` : '<br>')).join('')}</div>`)
   return { subject: 'Cvičná phishingová správa – doplňte si prosím školenie', text, html }
 }
 
@@ -351,7 +381,7 @@ export function infoMailFor(name: string, campaignAt: string, reported: boolean,
   ]
   const text = lines.join('\n')
   const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${lines.map((l) => (l ? `<p style="margin:0 0 4px">${esc(l)}</p>` : '<br>')).join('')}</div>`
+  const html = wrapHtml(`<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${lines.map((l) => (l ? `<p style="margin:0 0 4px">${esc(l)}</p>` : '<br>')).join('')}</div>`)
   return { subject: reported ? 'Cvičná phishingová správa – ďakujeme za nahlásenie' : 'Cvičná phishingová správa – vyhodnotenie', text, html }
 }
 
@@ -366,14 +396,14 @@ export async function sendTestMails(payload: Payload, campaignId: string | numbe
   if (!sender) throw new Error('Chýba adresa odosielateľa – váš účet nemá e-mail a SMTP_FROM nie je nastavené.')
   const camp = (await payload.findByID({ collection: 'phishing-campaigns', id: campaignId, depth: 0, overrideAccess: true })) as AnyDoc
   const at = camp.firstEventAt || new Date().toISOString()
-  const from = sender.name ? { name: sender.name, address: sender.email } : sender.email
+  const addr = addressing(sender)
   const mails = [
     mailFor(sender.name, at, true, dueDate, sender), // klikol a zadal údaje (obsahuje aj vetu o zmene hesla)
     infoMailFor(sender.name, at, false, sender), // neklikol
     infoMailFor(sender.name, at, true, sender), // nahlásil
   ]
   const tx = transport()
-  for (const m of mails) await tx.sendMail({ from, to: sender.email, ...m, subject: `[SKÚŠKA] ${m.subject}` })
+  for (const m of mails) await tx.sendMail({ ...addr, to: sender.email, ...m, subject: `[SKÚŠKA] ${m.subject}` })
   return { sent: mails.length, to: sender.email }
 }
 
@@ -385,7 +415,7 @@ export async function sendTestMails(payload: Payload, campaignId: string | numbe
 export async function notifyCampaign(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null, mode: NotifyMode = 'clicked') {
   if (!smtpConfigured()) throw new Error('SMTP nie je nastavené (SMTP_HOST).')
   if (!sender) throw new Error('Chýba adresa odosielateľa – váš účet nemá e-mail a SMTP_FROM nie je nastavené.')
-  const from = sender.name ? { name: sender.name, address: sender.email } : sender.email
+  const addr = addressing(sender)
   const camp = (await payload.findByID({ collection: 'phishing-campaigns', id: campaignId, depth: 0, overrideAccess: true })) as AnyDoc
   const stats = (await campaignStats(payload)).find((c) => c.id === camp.id)
   const rows = stats?.rows || []
@@ -403,7 +433,7 @@ export async function notifyCampaign(payload: Payload, campaignId: string | numb
     try {
       const nm = r.name === r.email ? '' : r.name
       const mail = kind === 'test' ? mailFor(nm, at, Boolean(r.submittedAt), dueDate, sender) : infoMailFor(nm, at, Boolean(r.reportedAt), sender)
-      await tx.sendMail({ from, to: r.email, ...mail })
+      await tx.sendMail({ ...addr, to: r.email, ...mail })
       const row = (await payload.find({ collection: 'phishing-results', where: { and: [{ campaign: { equals: camp.id } }, { email: { equals: r.email } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0] as AnyDoc
       await payload.update({ collection: 'phishing-results', id: row.id, data: { notifiedAt: new Date().toISOString(), notifiedKind: kind } as never, overrideAccess: true, depth: 0 })
       sent++

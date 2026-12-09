@@ -5,7 +5,7 @@ import Link from 'next/link'
 import React from 'react'
 import config from '@/payload.config'
 import { isAdminUser, isManagerUser } from '@/access'
-import { campaignStats, infoMailFor, mailFor, rateCampaign, RATING_WEIGHTS, senderFrom, smtpConfigured, type CampaignStats, type Rating } from '@/phishing'
+import { campaignStats, infoMailFor, mailFor, rateCampaign, RATING_WEIGHTS, senderFrom, senderLabel, smtpConfigured, type CampaignStats, type Rating } from '@/phishing'
 import NotifyForm from './NotifyForm'
 
 export const dynamic = 'force-dynamic'
@@ -145,6 +145,7 @@ export default async function PhishingPage({ searchParams }: { searchParams: Pro
               countInfo={detail.toNotifyInfo}
               smtp={smtpConfigured()}
               sender={senderFrom(user)}
+              senderText={senderLabel(senderFrom(user))}
               previewTest={mailFor('Meno Priezvisko', detail.firstEventAt || new Date().toISOString(), false, null, senderFrom(user)).text}
               previewInfo={infoMailFor('Meno Priezvisko', detail.firstEventAt || new Date().toISOString(), false, senderFrom(user)).text}
             />

@@ -8,6 +8,7 @@ type Props = {
   countInfo: number // neklikli, ešte nedostali žiadny e-mail
   smtp: boolean
   sender: { name: string; email: string } | null
+  senderText: string
   previewTest: string
   previewInfo: string
 }
@@ -15,7 +16,7 @@ type Props = {
 const people = (n: number) => `${n} ${n === 1 ? 'človek' : n < 5 ? 'ľudia' : 'ľudí'}`
 
 // E-maily po kampani: povinný test tým, čo klikli; voliteľne informačný e-mail ostatným osloveným
-export default function NotifyForm({ campaign, countTest, countInfo, smtp, sender, previewTest, previewInfo }: Props) {
+export default function NotifyForm({ campaign, countTest, countInfo, smtp, sender, senderText, previewTest, previewInfo }: Props) {
   const def = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10)
   const [due, setDue] = useState(def)
   const [mode, setMode] = useState<'clicked' | 'all'>(countTest ? 'clicked' : 'all')
@@ -86,7 +87,7 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
               </div>
             </div>
             <p className="govuk-body-s">
-              Odosielateľ: <strong>{sender ? (sender.name ? `${sender.name} <${sender.email}>` : sender.email) : 'chýba'}</strong>
+              Odosielateľ: <strong>{senderText}</strong>
             </p>
             <details className="govuk-details ph-preview">
               <summary className="govuk-details__summary">
