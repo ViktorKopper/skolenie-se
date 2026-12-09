@@ -358,6 +358,26 @@ export function infoMailFor(name: string, campaignAt: string, reported: boolean,
 export type NotifyMode = 'clicked' | 'all'
 
 /**
+ * Skúšobné odoslanie: všetky tri varianty e-mailu (povinný test, vyhodnotenie, poďakovanie za nahlásenie)
+ * len na adresu prihláseného admina, s predmetom „[SKÚŠKA]“. Nič sa nezapisuje.
+ */
+export async function sendTestMails(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null) {
+  if (!smtpConfigured()) throw new Error('SMTP nie je nastavené (SMTP_HOST).')
+  if (!sender) throw new Error('Chýba adresa odosielateľa – váš účet nemá e-mail a SMTP_FROM nie je nastavené.')
+  const camp = (await payload.findByID({ collection: 'phishing-campaigns', id: campaignId, depth: 0, overrideAccess: true })) as AnyDoc
+  const at = camp.firstEventAt || new Date().toISOString()
+  const from = sender.name ? { name: sender.name, address: sender.email } : sender.email
+  const mails = [
+    mailFor(sender.name, at, true, dueDate, sender), // klikol a zadal údaje (obsahuje aj vetu o zmene hesla)
+    infoMailFor(sender.name, at, false, sender), // neklikol
+    infoMailFor(sender.name, at, true, sender), // nahlásil
+  ]
+  const tx = transport()
+  for (const m of mails) await tx.sendMail({ from, to: sender.email, ...m, subject: `[SKÚŠKA] ${m.subject}` })
+  return { sent: mails.length, to: sender.email }
+}
+
+/**
  * mode 'clicked': e-mail s povinným testom tým, čo klikli a test odvtedy neprešli.
  * mode 'all': navyše informačný e-mail všetkým ostatným osloveným.
  * Každý dostane každý druh e-mailu najviac raz (notifiedAt + notifiedKind).

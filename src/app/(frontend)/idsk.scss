@@ -957,3 +957,6 @@ body { color: #0b0c0c; }
 .ph-notify__info { flex: 1; min-width: 320px; }
 .ph-radios { margin: 10px 0; }
 .ph-radios .govuk-label { font-size: 16px; }
+.ph-test { width: 100%; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-top: 1px solid #e5e7eb; padding-top: 14px; }
+.ph-test .govuk-button { margin: 0; }
+.ph-test .govuk-body-s { margin: 0; color: #374151; flex: 1; min-width: 260px; }

@@ -20,6 +20,23 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
   const [due, setDue] = useState(def)
   const [mode, setMode] = useState<'clicked' | 'all'>(countTest ? 'clicked' : 'all')
   const [state, setState] = useState<{ busy: boolean; msg?: string; ok?: boolean }>({ busy: false })
+  const [test, setTest] = useState<{ busy: boolean; msg?: string; ok?: boolean }>({ busy: false })
+
+  const sendTest = async () => {
+    setTest({ busy: true })
+    try {
+      const res = await fetch('/sprava/phishing/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign, dueDate: due || null, mode: 'test' }),
+      })
+      const j = await res.json()
+      if (!res.ok || !j.ok) return setTest({ busy: false, ok: false, msg: j.error || `Chyba ${res.status}` })
+      setTest({ busy: false, ok: true, msg: `Odoslané ${j.sent} skúšobné e-maily na ${j.to}.` })
+    } catch {
+      setTest({ busy: false, ok: false, msg: 'Server je nedostupný.' })
+    }
+  }
   const total = mode === 'all' ? countTest + countInfo : countTest
 
   const send = async () => {
@@ -109,6 +126,15 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
         </div>
       )}
       {state.msg && <p className={`govuk-body-s ${state.ok ? 'ph-ok' : 'ph-err'}`}>{state.msg}</p>}
+      <div className="ph-test">
+        <button type="button" className="govuk-button govuk-button--secondary" disabled={test.busy || !sender} onClick={sendTest}>
+          {test.busy ? 'Odosielam…' : 'Poslať skúšobné e-maily mne'}
+        </button>
+        <span className="govuk-body-s">
+          Všetky tri varianty (povinný test, vyhodnotenie, poďakovanie za nahlásenie) len na {sender?.email || 'vašu adresu'}. Nikomu inému nič neodíde a nič sa nezapíše.
+        </span>
+        {test.msg && <p className={`govuk-body-s ${test.ok ? 'ph-ok' : 'ph-err'}`}>{test.msg}</p>}
+      </div>
     </div>
   )
 }
