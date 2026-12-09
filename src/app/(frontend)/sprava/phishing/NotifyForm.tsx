@@ -1,6 +1,18 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+
+type Job = {
+  total: number
+  sent: number
+  sentTest: number
+  sentInfo: number
+  failed: string[]
+  waiting: boolean
+  running: boolean
+  finishedAt: string | null
+  error: string | null
+}
 
 type Props = {
   campaign: string | number
@@ -40,6 +52,35 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
   }
   const total = mode === 'all' ? countTest + countInfo : countTest
 
+  const [job, setJob] = useState<Job | null>(null)
+
+  const poll = useCallback(async () => {
+    try {
+      const res = await fetch(`/sprava/phishing/notify?campaign=${campaign}`, { cache: 'no-store' })
+      const j = await res.json()
+      if (j.ok) setJob(j.job)
+      return j.job as Job | null
+    } catch {
+      return null
+    }
+  }, [campaign])
+
+  // priebeh: pri načítaní (odosielanie mohlo bežať) a každé 2 s, kým beží
+  useEffect(() => {
+    void poll()
+  }, [poll])
+  useEffect(() => {
+    if (!job?.running) return
+    const t = setInterval(() => void poll(), 2000)
+    return () => clearInterval(t)
+  }, [job?.running, poll])
+  useEffect(() => {
+    if (job && !job.running && job.finishedAt && state.busy) {
+      setState({ busy: false })
+      setTimeout(() => window.location.reload(), 3000)
+    }
+  }, [job, state.busy])
+
   const send = async () => {
     if (!window.confirm(`Odoslať e-mail ${total} ${total === 1 ? 'človeku' : 'ľuďom'}? Každý dostane každý druh e-mailu len raz.`)) return
     setState({ busy: true })
@@ -51,12 +92,7 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
       })
       const j = await res.json()
       if (!res.ok || !j.ok) return setState({ busy: false, ok: false, msg: j.error || `Chyba ${res.status}` })
-      setState({
-        busy: false,
-        ok: true,
-        msg: `Odoslané: ${j.sent} (povinný test ${j.sentTest}, informačný ${j.sentInfo})${j.failed?.length ? `, zlyhalo: ${j.failed.length} (${j.failed.join(', ')})` : ''}.`,
-      })
-      setTimeout(() => window.location.reload(), 2000)
+      setJob(j.job)
     } catch {
       setState({ busy: false, ok: false, msg: 'Server je nedostupný.' })
     }
@@ -121,9 +157,30 @@ export default function NotifyForm({ campaign, countTest, countInfo, smtp, sende
               <input id="ph-due" className="govuk-input govuk-input--width-10" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
             </>
           )}
-          <button type="button" className="govuk-button" disabled={state.busy || !sender} onClick={send}>
-            {state.busy ? 'Odosielam…' : `Odoslať e-maily (${total})`}
+          <button type="button" className="govuk-button" disabled={state.busy || !sender || Boolean(job?.running)} onClick={send}>
+            {state.busy || job?.running ? 'Odosielam…' : `Odoslať e-maily (${total})`}
           </button>
+        </div>
+      )}
+      {job && (job.running || job.finishedAt) && (
+        <div className="ph-progress" role="status">
+          <div className="ph-progress__bar">
+            <span style={{ width: `${job.total ? Math.round(((job.sent + job.failed.length) / job.total) * 100) : 100}%` }} />
+          </div>
+          <p className="govuk-body-s">
+            {job.running ? (
+              <>
+                Odosielam {job.sent} z {job.total}…{job.waiting && ' Exchange dočasne obmedzil odosielanie, čakám minútu a pokračujem.'}
+              </>
+            ) : (
+              <strong className={job.failed.length || job.error ? 'ph-err' : 'ph-ok'}>
+                Hotovo: odoslané {job.sent} z {job.total} (povinný test {job.sentTest}, informačný {job.sentInfo})
+                {job.failed.length ? `, zlyhalo ${job.failed.length}: ${job.failed.join(', ')}` : ''}
+                {job.error ? `, prerušené: ${job.error}` : ''}.
+              </strong>
+            )}
+            {job.running && ' Stránku môžete zavrieť, odosielanie beží na serveri.'}
+          </p>
         </div>
       )}
       {state.msg && <p className={`govuk-body-s ${state.ok ? 'ph-ok' : 'ph-err'}`}>{state.msg}</p>}

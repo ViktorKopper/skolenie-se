@@ -960,3 +960,7 @@ body { color: #0b0c0c; }
 .ph-test { width: 100%; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-top: 1px solid #e5e7eb; padding-top: 14px; }
 .ph-test .govuk-button { margin: 0; }
 .ph-test .govuk-body-s { margin: 0; color: #374151; flex: 1; min-width: 260px; }
+.ph-progress { width: 100%; }
+.ph-progress__bar { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+.ph-progress__bar span { display: block; height: 100%; background: #1d4290; transition: width .4s; }
+.ph-progress .govuk-body-s { margin: 0; }

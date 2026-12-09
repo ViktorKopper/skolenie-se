@@ -412,9 +412,49 @@ export async function sendTestMails(payload: Payload, campaignId: string | numbe
  * mode 'all': navyše informačný e-mail všetkým ostatným osloveným.
  * Každý dostane každý druh e-mailu najviac raz (notifiedAt + notifiedKind).
  */
-export async function notifyCampaign(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null, mode: NotifyMode = 'clicked') {
+// ───────────────────────────── odosielanie na pozadí (s priebehom)
+
+export type NotifyJob = {
+  campaign: string
+  mode: NotifyMode
+  total: number
+  sent: number
+  sentTest: number
+  sentInfo: number
+  failed: string[]
+  waiting: boolean // čaká na uvoľnenie limitu Exchange
+  running: boolean
+  startedAt: string
+  finishedAt: string | null
+  error: string | null
+}
+
+// beží v jednom procese aplikácie; po reštarte sa stav stratí, neodoslaní sú v DB stále neodoslaní
+const g = globalThis as unknown as { __phishJobs?: Map<string, NotifyJob> }
+const jobs = (g.__phishJobs ??= new Map<string, NotifyJob>())
+
+export const notifyJob = (campaignId: string | number) => jobs.get(String(campaignId)) || null
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// 421 4.4.2 / 452 – prekročený limit odosielania na Exchange → počkať a skúsiť znova
+const isRateLimit = (e: unknown) => {
+  const x = e as { responseCode?: number; message?: string }
+  return x.responseCode === 421 || x.responseCode === 452 || /4\.4\.2|rate .*limit|exceeded the configured limit/i.test(x.message || '')
+}
+
+/**
+ * Spustí odoslanie na pozadí a hneď vráti stav.
+ * mode 'clicked': e-mail s povinným testom tým, čo klikli a test odvtedy neprešli.
+ * mode 'all': navyše informačný e-mail všetkým ostatným osloveným.
+ * Každý dostane každý druh e-mailu najviac raz (notifiedAt + notifiedKind) – po prerušení sa dá spustiť znova.
+ */
+export async function startNotify(payload: Payload, campaignId: string | number, dueDate: string | null, sender: Sender | null, mode: NotifyMode = 'clicked'): Promise<NotifyJob> {
   if (!smtpConfigured()) throw new Error('SMTP nie je nastavené (SMTP_HOST).')
   if (!sender) throw new Error('Chýba adresa odosielateľa – váš účet nemá e-mail a SMTP_FROM nie je nastavené.')
+  const key = String(campaignId)
+  const running = jobs.get(key)
+  if (running?.running) return running
+
   const addr = addressing(sender)
   const camp = (await payload.findByID({ collection: 'phishing-campaigns', id: campaignId, depth: 0, overrideAccess: true })) as AnyDoc
   const stats = (await campaignStats(payload)).find((c) => c.id === camp.id)
@@ -423,35 +463,76 @@ export async function notifyCampaign(payload: Payload, campaignId: string | numb
     ...rows.filter(needsTestMail).map((r) => [r, 'test'] as [CampaignRow, 'test']),
     ...(mode === 'all' ? rows.filter(needsInfoMail).map((r) => [r, 'info'] as [CampaignRow, 'info']) : []),
   ]
-  const tx = transport()
-  let sent = 0
-  let sentTest = 0
-  let sentInfo = 0
-  const failed: string[] = []
+  const job: NotifyJob = {
+    campaign: key,
+    mode,
+    total: targets.length,
+    sent: 0,
+    sentTest: 0,
+    sentInfo: 0,
+    failed: [],
+    waiting: false,
+    running: true,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    error: null,
+  }
+  jobs.set(key, job)
+
   const at = camp.firstEventAt || new Date().toISOString()
-  for (const [r, kind] of targets) {
+  const perMin = Number(process.env.SMTP_RATE_PER_MIN || 0) // voliteľné tempo, napr. 50
+  const run = async () => {
+    const tx = transport()
     try {
-      const nm = r.name === r.email ? '' : r.name
-      const mail = kind === 'test' ? mailFor(nm, at, Boolean(r.submittedAt), dueDate, sender) : infoMailFor(nm, at, Boolean(r.reportedAt), sender)
-      await tx.sendMail({ ...addr, to: r.email, ...mail })
-      const row = (await payload.find({ collection: 'phishing-results', where: { and: [{ campaign: { equals: camp.id } }, { email: { equals: r.email } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0] as AnyDoc
-      await payload.update({ collection: 'phishing-results', id: row.id, data: { notifiedAt: new Date().toISOString(), notifiedKind: kind } as never, overrideAccess: true, depth: 0 })
-      sent++
-      if (kind === 'test') sentTest++
-      else sentInfo++
+      for (const [r, kind] of targets) {
+        const nm = r.name === r.email ? '' : r.name
+        const mail = kind === 'test' ? mailFor(nm, at, Boolean(r.submittedAt), dueDate, sender) : infoMailFor(nm, at, Boolean(r.reportedAt), sender)
+        let ok = false
+        for (let attempt = 0; attempt < 6 && !ok; attempt++) {
+          try {
+            await tx.sendMail({ ...addr, to: r.email, ...mail })
+            ok = true
+          } catch (e) {
+            if (isRateLimit(e) && attempt < 5) {
+              job.waiting = true
+              payload.logger.warn(`phishing: limit Exchange, čakám 65 s (${job.sent}/${job.total})`)
+              await sleep(65_000)
+              job.waiting = false
+              continue
+            }
+            payload.logger.error(`phishing: e-mail pre ${r.email} zlyhal: ${(e as Error).message}`)
+            job.failed.push(r.email)
+            break
+          }
+        }
+        if (!ok) continue
+        const row = (await payload.find({ collection: 'phishing-results', where: { and: [{ campaign: { equals: camp.id } }, { email: { equals: r.email } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0] as AnyDoc
+        await payload.update({ collection: 'phishing-results', id: row.id, data: { notifiedAt: new Date().toISOString(), notifiedKind: kind } as never, overrideAccess: true, depth: 0 })
+        job.sent++
+        if (kind === 'test') job.sentTest++
+        else job.sentInfo++
+        if (job.sent === 1) {
+          await payload.update({
+            collection: 'phishing-campaigns',
+            id: camp.id,
+            data: { notifiedAt: new Date().toISOString(), ...(dueDate ? { dueDate } : {}) } as never,
+            overrideAccess: true,
+            depth: 0,
+          })
+        }
+        if (perMin > 0) await sleep(Math.ceil(60_000 / perMin))
+      }
     } catch (e) {
-      payload.logger.error(`phishing: e-mail pre ${r.email} zlyhal: ${(e as Error).message}`)
-      failed.push(r.email)
+      job.error = (e as Error).message
+      payload.logger.error(`phishing: odosielanie prerušené: ${job.error}`)
+    } finally {
+      tx.close()
+      job.running = false
+      job.waiting = false
+      job.finishedAt = new Date().toISOString()
+      payload.logger.info(`phishing: kampaň ${key} – odoslané ${job.sent}/${job.total}, zlyhalo ${job.failed.length}`)
     }
   }
-  if (sent > 0) {
-    await payload.update({
-      collection: 'phishing-campaigns',
-      id: camp.id,
-      data: { notifiedAt: new Date().toISOString(), ...(dueDate ? { dueDate } : {}) } as never,
-      overrideAccess: true,
-      depth: 0,
-    })
-  }
-  return { sent, sentTest, sentInfo, failed }
+  void run()
+  return job
 }

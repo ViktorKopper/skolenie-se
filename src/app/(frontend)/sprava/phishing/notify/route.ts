@@ -2,7 +2,7 @@ import { getPayload } from 'payload'
 import { NextResponse } from 'next/server'
 import config from '@/payload.config'
 import { isAdminUser } from '@/access'
-import { notifyCampaign, senderFrom, sendTestMails } from '@/phishing'
+import { notifyJob, senderFrom, sendTestMails, startNotify } from '@/phishing'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,9 +24,18 @@ export async function POST(req: Request) {
 
   try {
     if (body.mode === 'test') return NextResponse.json({ ok: true, test: true, ...(await sendTestMails(payload, campaign, due, senderFrom(user))) })
-    const r = await notifyCampaign(payload, campaign, due, senderFrom(user), body.mode === 'all' ? 'all' : 'clicked')
-    return NextResponse.json({ ok: true, ...r })
+    const job = await startNotify(payload, campaign, due, senderFrom(user), body.mode === 'all' ? 'all' : 'clicked')
+    return NextResponse.json({ ok: true, job })
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 })
   }
+}
+
+// GET /sprava/phishing/notify?campaign=ID – priebeh odosielania (len admin)
+export async function GET(req: Request) {
+  const payload = await getPayload({ config: await config })
+  const { user } = await payload.auth({ headers: req.headers })
+  if (!isAdminUser(user)) return NextResponse.json({ ok: false, error: 'Len pre administrátorov.' }, { status: 403 })
+  const campaign = new URL(req.url).searchParams.get('campaign') || ''
+  return NextResponse.json({ ok: true, job: notifyJob(campaign) })
 }
