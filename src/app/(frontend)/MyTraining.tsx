@@ -29,6 +29,8 @@ export type MyModule = {
   bestPercent: number | null
   topics: MyTopic[]
   certificate: MyCertificate | null
+  deadline?: string | null
+  preview?: boolean // nepublikovaný modul – vidia ho len admini a vybraní používatelia
 }
 
 type Props = {
@@ -93,6 +95,8 @@ export default function MyTraining({ user, modules, tests }: Props) {
                       ? `témy prejdené, záverečný test aspoň na ${TEST_PASS_PCT} %`
                       : `${m.done} z ${m.total} tém`}
                 </strong>
+                {!moduleDone(m) && m.deadline && <> · termín do {fmt(m.deadline)}</>}
+                {m.preview && <span className="mod-card__preview"> náhľad</span>}
               </li>
             ))}
           </ol>

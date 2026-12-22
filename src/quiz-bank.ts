@@ -39,6 +39,7 @@ export async function loadBank(payload: Payload, moduleId?: string | number) {
   const byId = new Map<string, BankQ>()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const q of qs.docs as any[]) {
+    if (q.finalOnly) continue // otázky pevného testu nie sú v banke tém
     const topicId =
       q.topic && typeof q.topic === 'object' ? String(q.topic.id) : q.topic != null ? String(q.topic) : ''
     const t = map.get(topicId)
@@ -70,4 +71,33 @@ export async function loadBank(payload: Payload, moduleId?: string | number) {
   for (const [id, q] of byId) if (!eligibleIds.has(q.topicId)) byId.delete(id)
 
   return { topics: eligible, byId }
+}
+
+// Pevný záverečný test modulu: otázky označené „Len do záverečného testu“ (v poradí podľa poľa order)
+export async function loadFixedTest(payload: Payload, moduleId: string | number): Promise<Map<string, BankQ>> {
+  const res = await payload.find({
+    collection: 'questions',
+    where: { and: [{ finalOnly: { equals: true } }, { module: { equals: moduleId } }] },
+    sort: 'order',
+    pagination: false,
+    depth: 0,
+  })
+  const out = new Map<string, BankQ>()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const q of res.docs as any[]) {
+    if (!Array.isArray(q.options) || q.options.length < 2) continue
+    const options = q.options.map((o: { text: string; correct?: boolean | null }) => ({ text: o.text, correct: Boolean(o.correct) }))
+    if (!options.some((o: { correct: boolean }) => o.correct)) continue
+    out.set(String(q.id), {
+      id: String(q.id),
+      topicId: '',
+      topicTitle: 'Záverečný test',
+      difficulty: (q.difficulty as Difficulty) || 'easy',
+      multiple: Boolean(q.multiple),
+      question: q.question,
+      options,
+      explanation: q.explanation || '',
+    })
+  }
+  return out
 }

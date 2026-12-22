@@ -80,6 +80,8 @@ export default async function MyTrainingPage() {
                 doneAt: t.done ? doneAt.get(t.id) || null : null,
               })),
               certificate: c ? { ...c, url: certPdfPath(c.number) } : null,
+              deadline: m.deadline,
+              preview: !m.published,
             }
           })}
           tests={tests.map((r) => ({

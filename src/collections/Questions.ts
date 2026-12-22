@@ -8,8 +8,9 @@ export const Questions: CollectionConfig = {
   labels: { singular: 'Otázka', plural: 'Otázky kvízu' },
   admin: {
     useAsTitle: 'question',
-    defaultColumns: ['question', 'topic', 'difficulty', 'multiple', 'order'],
-    description: 'Banka otázok: 6 na tému (2 ľahké, 2 stredné, 2 ťažké). Používa ju mini-kvíz pri téme aj záverečný test.',
+    defaultColumns: ['question', 'topic', 'module', 'finalOnly', 'difficulty', 'order'],
+    description:
+      'Banka otázok: 6 na tému (2 ľahké, 2 stredné, 2 ťažké). Používa ju mini-kvíz pri téme aj náhodný záverečný test. Otázky „Len do záverečného testu“ tvoria pevný test modulu.',
     listSearchableFields: ['question'],
   },
   // správne odpovede nesmú byť verejne čitateľné (REST /api/questions) – appka ich číta na serveri
@@ -25,11 +26,34 @@ export const Questions: CollectionConfig = {
       type: 'row',
       fields: [
         {
+          name: 'finalOnly',
+          type: 'checkbox',
+          label: 'Len do záverečného testu',
+          defaultValue: false,
+          admin: { description: 'Otázka pevného záverečného testu modulu – nie je v mini-kvíze žiadnej témy.' },
+        },
+        {
+          name: 'module',
+          type: 'relationship',
+          relationTo: 'modules',
+          label: 'Modul (pevný test)',
+          admin: { condition: (data) => Boolean(data?.finalOnly) },
+          validate: (v: unknown, { siblingData }: { siblingData?: { finalOnly?: boolean } }) =>
+            !siblingData?.finalOnly || v ? true : 'Vyberte modul.',
+        },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        {
           name: 'topic',
           type: 'relationship',
           relationTo: 'topics',
           label: 'Téma',
-          validate: (v: unknown) => (v ? true : 'Vyberte tému.'),
+          admin: { condition: (data) => !data?.finalOnly },
+          validate: (v: unknown, { siblingData }: { siblingData?: { finalOnly?: boolean } }) =>
+            v || siblingData?.finalOnly ? true : 'Vyberte tému.',
         },
         {
           name: 'difficulty',

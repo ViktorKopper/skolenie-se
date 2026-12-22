@@ -1,7 +1,7 @@
 import { getPayload } from 'payload'
 import { NextResponse } from 'next/server'
 import config from '@/payload.config'
-import { loadBank, type BankQ } from '@/quiz-bank'
+import { loadBank, loadFixedTest, type BankQ } from '@/quiz-bank'
 import { certPdfPath, issueCertificate, VALID_MONTHS } from '@/certificates'
 import { isAdminUser } from '@/access'
 import { TEST_LOCKED_MSG, topicProgress } from '@/user-progress'
@@ -39,16 +39,22 @@ export async function POST(req: Request) {
     return bad('Neplatná požiadavka.')
   }
 
-  const mod = await moduleBySlug(payload, typeof body.modul === 'string' ? body.modul : null)
+  const mod = await moduleBySlug(payload, typeof body.modul === 'string' ? body.modul : null, u)
   if (!mod) return bad('Neznámy modul.', 404)
   if (!(body.demo === true && isAdminUser(u)) && !(await topicProgress(payload, u, mod.id)).complete) {
     return bad(TEST_LOCKED_MSG, 403)
   }
 
-  const bank = await loadBank(payload, mod.id)
-  const topicCount = bank.topics.length
+  // pevný test: vždy všetky otázky modulu, 1 bod za otázku; náhodný: 2 z každej témy, body podľa obtiažnosti
+  const fixedMode = mod.finalTestMode === 'fixed'
+  const fixed = fixedMode ? await loadFixedTest(payload, mod.id) : null
+  const bank = fixedMode ? null : await loadBank(payload, mod.id)
+  const topicCount = bank ? bank.topics.length : 0
+  const expected = fixed ? fixed.size : topicCount * 2
+  const pool = fixed || bank!.byId
+  const pts = (q: BankQ) => (fixedMode ? 1 : POINTS[q.difficulty])
   const answers = Array.isArray(body.answers) ? body.answers : null
-  if (!topicCount || !answers || answers.length !== topicCount * 2) return bad(INVALID)
+  if (!expected || !answers || answers.length !== expected) return bad(INVALID)
 
   const seen = new Set<string>()
   const perTopic = new Map<string, Difficulty[]>()
@@ -57,7 +63,7 @@ export async function POST(req: Request) {
 
   for (const a of answers as { id?: unknown; selected?: unknown }[]) {
     const id = typeof a?.id === 'string' || typeof a?.id === 'number' ? String(a.id) : ''
-    const q = bank.byId.get(id)
+    const q = pool.get(id)
     if (!q || seen.has(id)) return bad(INVALID)
     seen.add(id)
 
@@ -76,15 +82,16 @@ export async function POST(req: Request) {
   // Štruktúra musí sedieť s tým, čo generuje /test/start (2 z každej témy, rôzna obtiažnosť, daný mix)
   const exp = expectedMix(topicCount)
   const structureOk =
-    perTopic.size === topicCount &&
+    fixedMode ||
+    (perTopic.size === topicCount &&
     [...perTopic.values()].every((ds) => ds.length === 2 && ds[0] !== ds[1]) &&
     mix.easy === exp.easy &&
     mix.medium === exp.medium &&
-    mix.hard === exp.hard
+    mix.hard === exp.hard)
   if (!structureOk) return bad(INVALID)
 
-  const maxScore = graded.reduce((s, g) => s + POINTS[g.q.difficulty], 0)
-  const score = graded.reduce((s, g) => s + (g.ok ? POINTS[g.q.difficulty] : 0), 0)
+  const maxScore = graded.reduce((s, g) => s + pts(g.q), 0)
+  const score = graded.reduce((s, g) => s + (g.ok ? pts(g.q) : 0), 0)
   const passed = (score / maxScore) * 100 >= TEST_PASS_PCT
   const percent = Math.round((score / maxScore) * 100)
   const correctCount = graded.filter((g) => g.ok).length
@@ -109,7 +116,7 @@ export async function POST(req: Request) {
         correct: g.ok,
         correctIdx: g.correctIdx,
         explanation: g.q.explanation,
-        points: POINTS[g.q.difficulty],
+        points: pts(g.q),
       })),
     })
   }
@@ -165,7 +172,7 @@ export async function POST(req: Request) {
       correct: g.ok,
       correctIdx: g.correctIdx,
       explanation: g.q.explanation,
-      points: POINTS[g.q.difficulty],
+      points: pts(g.q),
     })),
   })
 }

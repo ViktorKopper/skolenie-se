@@ -2,6 +2,8 @@ import { getPayload } from 'payload'
 import { NextResponse } from 'next/server'
 import config from '@/payload.config'
 import { correctIndexes, miniRequired, parseSelected, sameSet } from '@/quiz-shared'
+import { hiddenModuleIds } from '@/module-visibility'
+import { moduleIdOf } from '@/modules'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +34,10 @@ export async function POST(req: Request) {
     })
   ).docs[0]
   if (!topic) return NextResponse.json({ ok: false, error: 'Téma neexistuje.' }, { status: 404 })
+  const modId = moduleIdOf(topic)
+  if (modId && (await hiddenModuleIds(payload, u)).map(String).includes(modId)) {
+    return NextResponse.json({ ok: false, error: 'Téma neexistuje.' }, { status: 404 })
+  }
 
   // mini-kvíz: aspoň 2/3 správnych odpovedí (pri 6 otázkach = 4)
   const qs = await payload.find({

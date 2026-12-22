@@ -5,9 +5,11 @@ import { seedModules, topics as topicsModule1 } from '@/seed-data'
 import { questions as questionsModule1 } from '@/seed-questions'
 import { questionsModule2, topicsModule2 } from '@/seed-module2'
 import { questionsModule3, topicsModule3 } from '@/seed-module3'
+import { finalQuestionsModule4, questionsModule4, topicsModule4 } from '@/seed-module4'
 
-const topics = [...topicsModule1, ...topicsModule2, ...topicsModule3]
-const questions = [...questionsModule1, ...questionsModule2, ...questionsModule3]
+const topics = [...topicsModule1, ...topicsModule2, ...topicsModule3, ...topicsModule4]
+const questions = [...questionsModule1, ...questionsModule2, ...questionsModule3, ...questionsModule4]
+const finalQuestions = [...finalQuestionsModule4]
 import { isAdminUser } from '@/access'
 
 export const dynamic = 'force-dynamic'
@@ -42,12 +44,13 @@ export async function GET(req: Request) {
 
   try {
     // 0) moduly – vytvoriť alebo aktualizovať podľa slugu
+    // „Publikovaný“ sa nastaví len pri vytvorení (nový modul môže začať v náhľade), potom ho mení admin
     const modIdBySlug: Record<string, string | number> = {}
-    for (const m of seedModules) {
+    for (const { published, ...m } of seedModules) {
       const found = await payload.find({ collection: 'modules', where: { slug: { equals: m.slug } }, limit: 1, depth: 0 })
       const doc = found.docs[0]
-        ? await payload.update({ collection: 'modules', id: found.docs[0].id, data: { ...m, published: true } as never })
-        : await payload.create({ collection: 'modules', data: { ...m, published: true } as never })
+        ? await payload.update({ collection: 'modules', id: found.docs[0].id, data: m as never })
+        : await payload.create({ collection: 'modules', data: { ...m, published: published ?? true } as never })
       modIdBySlug[m.slug] = doc.id
       log.push(`modul: ${m.slug}`)
     }
@@ -104,6 +107,12 @@ export async function GET(req: Request) {
         await payload.create({ collection: 'questions', data: { ...rest, topic: idBySlug[topic] } as never })
       }
       log.push(`otázky: ${questions.length}`)
+      for (const q of finalQuestions) {
+        const { final, ...rest } = q
+        if (!modIdBySlug[final]) throw new Error(`Otázka pevného testu odkazuje na neznámy modul: ${final}`)
+        await payload.create({ collection: 'questions', data: { ...rest, finalOnly: true, module: modIdBySlug[final] } as never })
+      }
+      log.push(`otázky pevných testov: ${finalQuestions.length}`)
     }
 
     return NextResponse.json({ ok: true, log })

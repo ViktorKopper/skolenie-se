@@ -93,7 +93,9 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
           <p className="app-hero__meta">Modul {states.indexOf(m) + 1}</p>
           <h1 className="govuk-heading-xl">Záverečný test – {m.title}</h1>
           <p className="govuk-body-l">
-            {m.total * 2} náhodných otázok z {m.total} tém modulu. Každý pokus je iný a úspešný test vám vydá osvedčenie.
+            {m.finalTestMode === 'fixed'
+              ? `${m.testQuestions} otázok záverečného testu. Úspešný test vám vydá osvedčenie.`
+              : `${m.total * 2} náhodných otázok z ${m.total} tém modulu. Každý pokus je iný a úspešný test vám vydá osvedčenie.`}
           </p>
         </div>
       </section>
@@ -117,6 +119,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
               doneCount={m.done}
               topicCount={m.total}
               module={{ slug: m.slug, title: m.title }}
+              fixedCount={m.finalTestMode === 'fixed' ? m.testQuestions : undefined}
             />
           ) : (
             <div className="test-intro test-locked">

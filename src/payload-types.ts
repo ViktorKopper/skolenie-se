@@ -215,9 +215,24 @@ export interface Module {
   title: string;
   slug: string;
   order?: number | null;
-  icon?: ('mask' | 'shield' | 'key' | 'laptop' | 'cloud' | 'alert' | 'book' | 'doc-lock') | null;
+  icon?: ('mask' | 'shield' | 'key' | 'laptop' | 'cloud' | 'alert' | 'book' | 'doc-lock' | 'user-shield') | null;
   required?: boolean | null;
+  /**
+   * Nepublikovaný modul (náhľad) vidia len administrátori a používatelia nižšie.
+   */
   published?: boolean | null;
+  /**
+   * Kým modul nie je publikovaný, uvidia ho okrem administrátorov len títo používatelia (napr. zodpovedná osoba na kontrolu).
+   */
+  previewUsers?: (number | User)[] | null;
+  /**
+   * Otázky pevného testu sú v „Otázky kvízu“ označené „Len do záverečného testu“.
+   */
+  finalTestMode?: ('random' | 'fixed') | null;
+  /**
+   * Zobrazí sa pri module. Prázdne = bez termínu.
+   */
+  deadline?: string | null;
   /**
    * Zobrazí sa na karte modulu na úvodnej stránke.
    */
@@ -301,7 +316,7 @@ export interface Topic {
   createdAt: string;
 }
 /**
- * Banka otázok: 6 na tému (2 ľahké, 2 stredné, 2 ťažké). Používa ju mini-kvíz pri téme aj záverečný test.
+ * Banka otázok: 6 na tému (2 ľahké, 2 stredné, 2 ťažké). Používa ju mini-kvíz pri téme aj náhodný záverečný test. Otázky „Len do záverečného testu“ tvoria pevný test modulu.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "questions".
@@ -309,6 +324,11 @@ export interface Topic {
 export interface Question {
   id: number;
   question: string;
+  /**
+   * Otázka pevného záverečného testu modulu – nie je v mini-kvíze žiadnej témy.
+   */
+  finalOnly?: boolean | null;
+  module?: (number | null) | Module;
   topic?: (number | null) | Topic;
   difficulty?: ('easy' | 'medium' | 'hard') | null;
   order?: number | null;
@@ -695,6 +715,9 @@ export interface ModulesSelect<T extends boolean = true> {
   icon?: T;
   required?: T;
   published?: T;
+  previewUsers?: T;
+  finalTestMode?: T;
+  deadline?: T;
   description?: T;
   courseTitle?: T;
   updatedAt?: T;
@@ -751,6 +774,8 @@ export interface TopicsSelect<T extends boolean = true> {
  */
 export interface QuestionsSelect<T extends boolean = true> {
   question?: T;
+  finalOnly?: T;
+  module?: T;
   topic?: T;
   difficulty?: T;
   order?: T;

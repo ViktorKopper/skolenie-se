@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     expired: q.get('stav') === 'vyprsane',
   })
 
-  const mods = await listModules(payload)
+  const mods = await listModules(payload, { viewer: user })
   const mod = mods.find((m) => m.slug === q.get('modul')) || mods[0]
   const topicCount = mod
     ? (await payload.count({ collection: 'topics', where: { and: [{ published: { equals: true } }, { module: { equals: mod.id } }] } })).totalDocs

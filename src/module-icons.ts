@@ -8,6 +8,7 @@ export const MODULE_ICONS = [
   { value: 'alert', label: 'Výstraha (incidenty)' },
   { value: 'book', label: 'Kniha (všeobecné)' },
   { value: 'doc-lock', label: 'Dokument so zámkom (ochrana informácií)' },
+  { value: 'user-shield', label: 'Osoba so štítom (osobné údaje)' },
 ] as const
 
 export type ModuleIconName = (typeof MODULE_ICONS)[number]['value']
@@ -37,5 +38,10 @@ export const MODULE_ICON_PATHS: Record<ModuleIconName, string[]> = {
     'M15.5 16v-1.5a2 2 0 0 1 4 0V16',
     'M8 12h6',
     'M8 16h3',
+  ],
+  'user-shield': [
+    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    'M2 21v-1a6 6 0 0 1 9.5-4.9',
+    'M18 22s4-1.8 4-5v-3l-4-1.5-4 1.5v3c0 3.2 4 5 4 5z',
   ],
 }

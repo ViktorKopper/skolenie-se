@@ -35,7 +35,7 @@ export default async function DemoPage() {
   }
   const name = String(u.name || u.email || '')
   const base = appBaseUrl(h)
-  const mods = (await moduleStates(payload, null)).filter((m) => m.total > 0)
+  const mods = (await moduleStates(payload, null, user)).filter((m) => m.total > 0)
   const validLink = demoVerifyUrl(base, demoCertificate({ name, department: dept, percent: 88, expired: false }))
   const expiredLink = demoVerifyUrl(base, demoCertificate({ name, department: dept, percent: 88, expired: true }))
 

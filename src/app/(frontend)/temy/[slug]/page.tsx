@@ -36,12 +36,14 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
       limit: 100,
       depth: 0,
     }),
-    listModules(payload),
+    listModules(payload, { viewer: user }),
   ])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const topic = docs[0] as any
   if (!topic) notFound()
+  // téma nepublikovaného modulu (náhľad) – len pre administrátorov a vybraných používateľov
+  if (moduleIdOf(topic) && !mods.some((m) => m.id === moduleIdOf(topic))) notFound()
 
   const qRes = await payload.find({
     collection: 'questions',

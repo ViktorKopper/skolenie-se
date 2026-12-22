@@ -9,6 +9,9 @@ export type SeedQuestion = {
   explanation: string
 }
 
+// Otázka pevného záverečného testu modulu (bez témy)
+export type SeedFinalQuestion = Omit<SeedQuestion, 'topic'> & { final: string /* slug modulu */ }
+
 export const questions: SeedQuestion[] = [
   {
     "topic": "uvod",

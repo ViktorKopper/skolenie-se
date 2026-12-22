@@ -14,6 +14,7 @@ type Props = {
   locked: boolean
   onToggle: (i: number) => void
   footer?: React.ReactNode
+  hideDifficulty?: boolean // pevný test – všetky otázky za 1 bod
 }
 
 export default function QuestionCard({
@@ -27,6 +28,7 @@ export default function QuestionCard({
   locked,
   onToggle,
   footer,
+  hideDifficulty = false,
 }: Props) {
   return (
     <div className="quiz-card">
@@ -34,10 +36,14 @@ export default function QuestionCard({
         <span className="quiz-card__num">{num}</span>
         <div className="quiz-card__body">
           <div className="quiz-card__meta">
-            <span className={`quiz-tag quiz-tag--${difficulty}`}>
-              {DIFF_LABEL[difficulty]}
-              {multiple ? ' · viac odpovedí' : ''}
-            </span>
+            {hideDifficulty ? (
+              multiple && <span className="quiz-tag quiz-tag--medium">Viac odpovedí</span>
+            ) : (
+              <span className={`quiz-tag quiz-tag--${difficulty}`}>
+                {DIFF_LABEL[difficulty]}
+                {multiple ? ' · viac odpovedí' : ''}
+              </span>
+            )}
           </div>
           <div className="quiz-card__text">{question}</div>
           {multiple && !locked && <div className="quiz-hint">Vyberte všetky správne odpovede.</div>}

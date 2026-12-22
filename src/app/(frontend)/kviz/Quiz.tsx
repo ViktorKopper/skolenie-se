@@ -36,12 +36,15 @@ type Props = {
   topicCount: number
   demo?: boolean // ukážka zo stránky /demo – výsledok sa neukladá
   module: { slug: string; title: string }
+  fixedCount?: number // pevný test modulu – vždy tieto otázky, 1 bod za otázku
 }
 
-export function FinalTest({ user, doneCount, topicCount, demo = false, module: mod }: Props) {
+export function FinalTest({ user, doneCount, topicCount, demo = false, module: mod, fixedCount }: Props) {
+  const fixed = Boolean(fixedCount)
   const mix = expectedMix(topicCount)
-  const questionCount = mix.easy + mix.medium + mix.hard
-  const maxPoints = mix.easy * POINTS.easy + mix.medium * POINTS.medium + mix.hard * POINTS.hard
+  const questionCount = fixed ? fixedCount! : mix.easy + mix.medium + mix.hard
+  const maxPoints = fixed ? fixedCount! : mix.easy * POINTS.easy + mix.medium * POINTS.medium + mix.hard * POINTS.hard
+  const needed = Math.ceil((maxPoints * TEST_PASS_PCT) / 100)
   const [phase, setPhase] = useState<Phase>('intro')
   const [qs, setQs] = useState<TestQ[]>([])
   const [sel, setSel] = useState<Record<string, number[]>>({})
@@ -106,14 +109,33 @@ export function FinalTest({ user, doneCount, topicCount, demo = false, module: m
       <div className="test-intro">
         <h2>Ako test prebieha</h2>
         <ul className="test-rules">
-          <li>
-            <strong>{questionCount} otázok</strong> – 2 z každej témy modulu {mod.title}. Každý pokus má iný výber aj poradie
-            otázok.
-          </li>
-          <li>Body podľa obtiažnosti: ľahká 1, stredná 2, ťažká 3 (spolu {maxPoints} bodov).</li>
-          <li>
-            Na úspešné absolvovanie treba aspoň <strong>{TEST_PASS_PCT} %</strong>.
-          </li>
+          {fixed ? (
+            <>
+              <li>
+                <strong>{questionCount} otázok</strong> záverečného testu modulu {mod.title}. Poradie otázok aj odpovedí je pri
+                každom pokuse iné.
+              </li>
+              <li>Každá otázka má 1 bod (spolu {maxPoints} bodov).</li>
+              <li>
+                Na úspešné absolvovanie treba aspoň{' '}
+                <strong>
+                  {needed} z {maxPoints} správnych odpovedí ({TEST_PASS_PCT} %)
+                </strong>
+                .
+              </li>
+            </>
+          ) : (
+            <>
+              <li>
+                <strong>{questionCount} otázok</strong> – 2 z každej témy modulu {mod.title}. Každý pokus má iný výber aj poradie
+                otázok.
+              </li>
+              <li>Body podľa obtiažnosti: ľahká 1, stredná 2, ťažká 3 (spolu {maxPoints} bodov).</li>
+              <li>
+                Na úspešné absolvovanie treba aspoň <strong>{TEST_PASS_PCT} %</strong>.
+              </li>
+            </>
+          )}
           <li>Pri otázkach s viacerými odpoveďami treba vybrať všetky správne.</li>
           <li>Správne odpovede a vysvetlenia uvidíte až po odovzdaní testu.</li>
         </ul>
@@ -207,13 +229,14 @@ export function FinalTest({ user, doneCount, topicCount, demo = false, module: m
               selected={sel[q.id] || []}
               correct={r ? r.correctIdx : []}
               locked
+              hideDifficulty={fixed}
               onToggle={() => undefined}
               footer={
                 r && (
                   <div className="quiz-expl">
                     <strong>{r.correct ? `Správne (+${r.points} b). ` : 'Nesprávne. '}</strong>
                     {r.explanation}
-                    <span className="quiz-topic"> Téma: {q.topic}</span>
+                    {!fixed && <span className="quiz-topic"> Téma: {q.topic}</span>}
                   </div>
                 )
               }
@@ -248,8 +271,9 @@ export function FinalTest({ user, doneCount, topicCount, demo = false, module: m
           selected={sel[q.id] || []}
           correct={null}
           locked={phase === 'sending'}
+          hideDifficulty={fixed}
           onToggle={(i) => toggle(q, i)}
-          footer={<p className="quiz-topic">Téma: {q.topic}</p>}
+          footer={fixed ? undefined : <p className="quiz-topic">Téma: {q.topic}</p>}
         />
       ))}
 

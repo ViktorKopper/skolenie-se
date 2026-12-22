@@ -78,7 +78,7 @@ export default async function CertificatesPage({
   }
 
   // ───────── dáta
-  const mods = await listModules(payload)
+  const mods = await listModules(payload, { viewer: user })
   const [certRes, verRes] = await Promise.all([
     payload.find({ collection: 'certificates', pagination: false, depth: 0, sort: '-issuedAt', overrideAccess: true }),
     payload.find({

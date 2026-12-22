@@ -74,6 +74,9 @@ export type SeedModule = {
   description: string
   courseTitle: string
   required: boolean
+  published?: boolean // len pri vytvorení modulu; neskôr ho mení admin
+  finalTestMode?: 'random' | 'fixed'
+  deadline?: string | null
 }
 
 export const seedModules: SeedModule[] = [
@@ -103,6 +106,18 @@ export const seedModules: SeedModule[] = [
     description: 'Klasifikácia a osobné údaje, e-mail a papier, návštevy, odchod zo zamestnania a čo od vás vyžaduje zákon.',
     courseTitle: 'Školenie o kyberbezpečnosti – ochrana informácií',
     required: true,
+  },
+  {
+    slug: 'ochrana-osobnych-udajov',
+    title: 'Ochrana osobných údajov (GDPR)',
+    order: 4,
+    icon: 'user-shield',
+    description: 'Základné pojmy, zásady a právny základ spracúvania, kópie a výmaz, bezpečnostný incident, anonymizácia a práva dotknutých osôb.',
+    courseTitle: 'Školenie o ochrane osobných údajov (GDPR)',
+    required: true,
+    published: false, // náhľad – kým ho neschváli zodpovedná osoba
+    finalTestMode: 'fixed',
+    deadline: '2026-12-31T12:00:00.000Z',
   },
 ]
 

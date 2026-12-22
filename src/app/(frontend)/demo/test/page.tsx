@@ -20,7 +20,7 @@ export default async function DemoTestPage({ searchParams }: { searchParams: Pro
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const u = user as any
   const { modul } = await searchParams
-  const states = (await moduleStates(payload, null)).filter((m) => m.total > 0)
+  const states = (await moduleStates(payload, null, user)).filter((m) => m.total > 0)
   const mod = states.find((m) => m.slug === modul) || states[0]
   if (!mod) redirect('/demo')
 
@@ -42,6 +42,7 @@ export default async function DemoTestPage({ searchParams }: { searchParams: Pro
             doneCount={mod.total}
             topicCount={mod.total}
             module={{ slug: mod.slug, title: mod.title }}
+            fixedCount={mod.finalTestMode === 'fixed' ? mod.testQuestions : undefined}
             demo
           />
         </div>

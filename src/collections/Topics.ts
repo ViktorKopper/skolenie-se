@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { adminOnly } from '../access'
+import { hiddenModuleIds } from '../module-visibility'
 
 export const Topics: CollectionConfig = {
   slug: 'topics',
@@ -10,7 +11,12 @@ export const Topics: CollectionConfig = {
     description: 'Vzdelávacie témy. Každá patrí do jedného modulu.',
   },
   access: {
-    read: () => true,
+    // témy nepublikovaného modulu (náhľad) vidia cez API len administrátori a vybraní používatelia
+    read: async ({ req }) => {
+      const hidden = await hiddenModuleIds(req.payload, req.user)
+      if (!hidden.length) return true
+      return { or: [{ module: { exists: false } }, { module: { not_in: hidden } }] }
+    },
     create: adminOnly,
     update: adminOnly,
     delete: adminOnly,

@@ -108,9 +108,16 @@ export default async function HomePage() {
                 </div>
                 {m.description && <p className="mod-card__desc">{m.description}</p>}
                 <p className="mod-card__meta">
-                  {m.total} {plural(m.total, 'téma', 'témy', 'tém')} · záverečný test {m.total * 2}{' '}
-                  {plural(m.total * 2, 'otázka', 'otázky', 'otázok')}
+                  {m.total} {plural(m.total, 'téma', 'témy', 'tém')} · záverečný test {m.testQuestions}{' '}
+                  {plural(m.testQuestions, 'otázka', 'otázky', 'otázok')}
                 </p>
+                {(m.deadline || !m.published) && (
+                  <p className="mod-card__meta">
+                    {m.deadline && <strong>Termín: do {fmtSkDate(m.deadline)}</strong>}
+                    {m.deadline && !m.published && ' · '}
+                    {!m.published && <span className="mod-card__preview">Náhľad – modul zatiaľ nie je zverejnený</span>}
+                  </p>
+                )}
                 <div className="mod-card__progress" aria-label={`Prejdené témy: ${m.done} z ${m.total}`}>
                   <span style={{ width: `${Math.round((m.done / Math.max(m.total, 1)) * 100)}%` }} />
                 </div>
