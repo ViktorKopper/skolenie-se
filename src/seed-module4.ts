@@ -29,7 +29,7 @@ export const topicsModule4: SeedTopic[] = [
             "children": [
               {
                 "type": "text",
-                "text": "Ochranu osobných údajov upravuje Nariadenie Európskeho parlamentu a Rady (EÚ) 2016/679 (GDPR), zákon o ochrane osobných údajov a na úrade Smernica č. 4/2026 o ochrane osobných údajov. Každý zamestnanec je povinný postupovať podľa nich a zároveň podľa svojej pracovnej náplne, pokynov nadriadeného a pracovných postupov.",
+                "text": "Ochranu osobných údajov upravuje Nariadenie Európskeho parlamentu a Rady (EÚ) 2016/679 (GDPR), zákon č. 18/2018 Z. z. o ochrane osobných údajov a na úrade Smernica č. 4/2026 o ochrane osobných údajov. Každý zamestnanec je povinný postupovať podľa nich a zároveň podľa svojej pracovnej náplne, pokynov nadriadeného a pracovných postupov.",
                 "version": 1,
                 "format": 0,
                 "mode": "normal",
@@ -48,7 +48,7 @@ export const topicsModule4: SeedTopic[] = [
             "children": [
               {
                 "type": "text",
-                "text": "Od 1. januára 2027 nahrádza doterajší zákon č. 18/2018 Z. z. nový zákon o ochrane osobných údajov. Nariadenie GDPR platí naďalej.",
+                "text": "Od 1. januára 2027 nahrádza doterajší zákon č. 18/2018 Z. z. nový zákon č. 339/2026 Z. z. o zabezpečení ochrany fyzických osôb pri spracúvaní osobných údajov a o zmene a doplnení niektorých zákonov (zákon o ochrane osobných údajov). Nariadenie GDPR platí naďalej.",
                 "version": 1,
                 "format": 0,
                 "mode": "normal",
@@ -1223,7 +1223,7 @@ export const topicsModule4: SeedTopic[] = [
                   },
                   {
                     "type": "text",
-                    "text": " – napríklad vstupom na verejné podujatie, na ktorom sa vyhotovujú obrazové snímky. Pri fotení na podujatiach sa namiesto súhlasu zvyčajne uplatňuje oprávnený alebo verejný záujem.",
+                    "text": " – napríklad vstupom na verejné podujatie. Pri fotení na podujatiach sa namiesto súhlasu zvyčajne uplatňuje oprávnený alebo verejný záujem.",
                     "version": 1,
                     "format": 0,
                     "mode": "normal",
@@ -4601,7 +4601,7 @@ export const finalQuestionsModule4: SeedFinalQuestion[] = [
         "correct": false
       }
     ],
-    "explanation": "Ochranu osobných údajov na úrade upravuje Smernica č. 4/2026, popri Nariadení GDPR a zákone o ochrane osobných údajov. Od 1. januára 2027 platí nový zákon o ochrane osobných údajov, ktorý nahrádza zákon č. 18/2018 Z. z. (sn. 2)."
+    "explanation": "Ochranu osobných údajov na úrade upravuje Smernica č. 4/2026, popri Nariadení GDPR a zákone o ochrane osobných údajov. Od 1. januára 2027 platí nový zákon č. 339/2026 Z. z. o ochrane osobných údajov, ktorý nahrádza zákon č. 18/2018 Z. z. (sn. 2)."
   },
   {
     "final": "ochrana-osobnych-udajov",
@@ -4762,22 +4762,22 @@ export const finalQuestionsModule4: SeedFinalQuestion[] = [
     "order": 10,
     "difficulty": "medium",
     "multiple": false,
-    "question": "Kedy je IČO osobným údajom?",
+    "question": "Kedy je IBAN osobným údajom?",
     "options": [
       {
-        "text": "Vždy, ak je evidované v informačnom systéme prevádzkovateľa",
+        "text": "Vždy, ak je evidovaný v informačnom systéme prevádzkovateľa",
         "correct": false
       },
       {
-        "text": "Len vtedy, ak ide o zahraničný identifikačný kód",
+        "text": "Len vtedy, ak ide o účet vedený v zahraničí",
         "correct": false
       },
       {
-        "text": "Len v prípade fyzickej osoby – podnikateľa (SZČO)",
+        "text": "Ak ide o účet fyzickej osoby",
         "correct": true
       }
     ],
-    "explanation": "IČO právnickej osoby nie je osobný údaj. Osobným údajom je len IČO fyzickej osoby – podnikateľa (sn. 3)."
+    "explanation": "IBAN fyzickej osoby je osobný údaj, preto sa pri sprístupňovaní a v CRZ anonymizuje, ak nie je súčasťou podnikateľského účtu podľa povahy zmluvy. IBAN právnickej osoby osobným údajom nie je (sn. 24, 25)."
   },
   {
     "final": "ochrana-osobnych-udajov",
